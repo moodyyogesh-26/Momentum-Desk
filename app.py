@@ -644,9 +644,24 @@ const baseOpts = (el, showTime) => ({{
     visible: showTime,
     timeVisible: !isDaily,
     secondsVisible: false,
-    rightOffset: 4,
+    rightOffset: 3,
     barSpacing: 7.5,
-    minBarSpacing: 2,
+    minBarSpacing: 0.5,
+    fixLeftEdge: false,
+    tickMarkFormatter: (time, tickMarkType) => {{
+      const d = new Date(time * 1000);
+      if (tickMarkType === 2) return String(d.getUTCDate());
+      if (tickMarkType === 1) return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()];
+      if (tickMarkType === 0) return String(d.getUTCFullYear());
+      // Show time ticks only when zoomed in close (so default 6-day view shows ONLY crisp date numbers!)
+      try {{
+        const rng = typeof c4 !== "undefined" ? c4.timeScale().getVisibleLogicalRange() : null;
+        if (!isDaily && rng && (rng.to - rng.from) <= 45) {{
+          return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
+        }}
+      }} catch (e) {{}}
+      return "";
+    }},
   }},
   handleScroll: {{ mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }},
   handleScale: {{ axisPressedMouseMove: {{ time: true, price: true }}, mouseWheel: true, pinch: true }},
@@ -948,10 +963,24 @@ allCharts.forEach((ch, ci) => {{
   }});
 }});
 
-// Always auto-fit ALL 4 panes cleanly edge-to-edge on startup & when clicking Fit!
+// Always auto-fit ALL 4 panes cleanly to the latest 6 trading dates edge-to-edge on startup & Fit!
+const getLast6DaysStart = () => {{
+  if (isDaily || !times.length) return 0;
+  const seen = new Set();
+  for (let i = times.length - 1; i >= 0; i--) {{
+    const d = new Date(times[i] * 1000);
+    const dk = d.getUTCFullYear() + "-" + d.getUTCMonth() + "-" + d.getUTCDate();
+    if (!seen.has(dk)) {{
+      if (seen.size === 6) return i + 1;
+      seen.add(dk);
+    }}
+  }}
+  return 0;
+}};
 const fitDefault = () => {{
   syncingRange = true;
-  const rng = {{ from: -0.5, to: bars.length + 2.5 }};
+  const sIdx = getLast6DaysStart();
+  const rng = {{ from: sIdx - 0.5, to: bars.length + 2.0 }};
   allCharts.forEach(ch => {{
     ch.priceScale("right").applyOptions({{ autoScale: true }});
     ch.timeScale().setVisibleLogicalRange(rng);
