@@ -665,7 +665,7 @@ const candleS = c1.addCandlestickSeries({{
   borderUpColor: "#1e293b", borderDownColor: "#1e293b",
   wickUpColor: "#334155", wickDownColor: "#1e293b",
   priceLineVisible: true, lastValueVisible: true,
-  priceLineColor: "#64748b", priceLineWidth: 1, priceLineStyle: 2,
+  priceLineColor: "#0f172a", priceLineWidth: 1, priceLineStyle: 2,
 }});
 const cData = [];
 const uOutD = [], uInD = [], basD = [], lInD = [], lOutD = [];
