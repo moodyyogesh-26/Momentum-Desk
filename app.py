@@ -1386,7 +1386,9 @@ pSt.textContent = `
   position:fixed; inset:0; z-index:2147483500; background:transparent;
   touch-action:none; user-select:none;
 }
-#bbm-dk-pop .h { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:6px; font-size:12px; flex-wrap:wrap; }
+#bbm-dk-pop .h { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:6px; font-size:12px; flex-wrap:wrap; cursor:grab; user-select:none; touch-action:none; }
+#bbm-dk-pop .h:active { cursor:grabbing; }
+#bbm-dk-pop .h button { cursor:pointer; }
 #bbm-dk-pop .hr { display:flex; align-items:center; gap:6px; }
 #bbm-dk-pop .xbtn {
   border:1px solid #e2e8f0; background:#f8fafc; color:#475569; border-radius:6px;
@@ -1957,6 +1959,54 @@ function ensurePopResizers() {
     });
   });
 }
+function ensurePopDraggable(hdr) {
+  if (!hdr || hdr.dataset.dragBound === "1") return;
+  hdr.dataset.dragBound = "1";
+  hdr.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest("button, a, input")) return;
+    e.preventDefault(); e.stopPropagation();
+    cancelHidePop();
+    pWin.__bbmResizing = true;
+    pWin.__bbmInteracting = true;
+    pWin.__bbmOverPop = true;
+    const startX = e.clientX, startY = e.clientY;
+    const r = pop.getBoundingClientRect();
+    const sL = r.left, sT = r.top;
+    const prevSel = pDoc.body.style.userSelect;
+    pDoc.body.style.userSelect = "none";
+    const oldShield = pDoc.getElementById("bbm-rz-shield");
+    if (oldShield) oldShield.remove();
+    const shield = pDoc.createElement("div");
+    shield.id = "bbm-rz-shield";
+    shield.style.cursor = "grabbing";
+    pDoc.body.appendChild(shield);
+    const onMove = (mv) => {
+      mv.preventDefault();
+      const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
+      const pw = pop.offsetWidth || r.width, ph = pop.offsetHeight || r.height;
+      const nL = Math.max(6, Math.min(vw - pw - 6, Math.round(sL + (mv.clientX - startX))));
+      const nT = Math.max(6, Math.min(vh - Math.min(ph, 80) - 6, Math.round(sT + (mv.clientY - startY))));
+      pop.style.left = nL + "px";
+      pop.style.top = nT + "px";
+      pWin.__bbmPopPos = { l: nL, t: nT };
+    };
+    const onUp = () => {
+      pWin.__bbmResizing = false;
+      pWin.__bbmInteracting = false;
+      pDoc.body.style.userSelect = prevSel;
+      shield.remove();
+      pWin.removeEventListener("pointermove", onMove, true);
+      pWin.removeEventListener("pointerup", onUp, true);
+      pWin.removeEventListener("pointercancel", onUp, true);
+      pWin.removeEventListener("blur", onUp);
+    };
+    pWin.addEventListener("pointermove", onMove, true);
+    pWin.addEventListener("pointerup", onUp, true);
+    pWin.addEventListener("pointercancel", onUp, true);
+    pWin.addEventListener("blur", onUp);
+  });
+}
 function ensurePopLwc(stageEl) {
   const LWC = pWin.LightweightCharts;
   if (!LWC) return null;
@@ -2193,6 +2243,7 @@ function showDeckPop(meta, ch, x, y, pinned) {
   }
   ensurePopResizers();
   const hdr = pop.querySelector("#bbm-pop-hdr"), ftr = pop.querySelector("#bbm-pop-ftr");
+  ensurePopDraggable(hdr);
   hdr.innerHTML = '<span class="t">' + esc(meta.sym) + tfChip + ' · ' + esc(meta.ltp) + ' <span style="color:'+meta.pcol+'">'+esc(meta.pct)+'</span></span>' +
     '<span class="hr"><span class="m">' + esc(meta.tag) + ' · Score ' + meta.score + '</span>' +
     '<button type="button" class="pfit" data-act="fit" title="Auto-fit scales">↺ Fit</button>' +
@@ -2234,8 +2285,14 @@ function centerDeckPop() {
 }
 function moveDeckPop(x, y) {
   if (pop.classList.contains("pinned")) return;
-  const pt = toP(x, y), vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
+  const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
   const pw = pop.offsetWidth || Math.min(760, vw - 20), ph = pop.offsetHeight || 540;
+  if (pWin.__bbmPopPos) {
+    pop.style.left = Math.max(6, Math.min(vw - pw - 6, pWin.__bbmPopPos.l)) + "px";
+    pop.style.top = Math.max(6, Math.min(vh - Math.min(ph, 80) - 6, pWin.__bbmPopPos.t)) + "px";
+    return;
+  }
+  const pt = toP(x, y);
   let l = pt.x + 8; if (l + pw > vw - 10) l = Math.max(10, pt.x - pw - 8);
   let t = pt.y - ph * 0.44; if (t + ph > vh - 10) t = vh - ph - 10; if (t < 8) t = 8;
   pop.style.left = l + "px"; pop.style.top = t + "px";
