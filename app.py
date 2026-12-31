@@ -1077,7 +1077,8 @@ function bindHover(selector) {
     if (ctx.style.display === "block" && !ctx.contains(e.target)) ctx.style.display = "none";
   });
   document.querySelectorAll(selector).forEach(el => {
-    const sym = el.getAttribute("data-sym");
+    const sym = el.getAttribute("data-sym") || (el.closest("[data-sym]") ? el.closest("[data-sym]").getAttribute("data-sym") : "");
+    if (!sym) return;
     el.addEventListener("mouseenter", e => { if (ctx.style.display !== "block") showDeckPop(META[sym], CHARTS[sym], e.clientX, e.clientY); });
     el.addEventListener("mousemove", e => { if (pop.style.display === "block") moveDeckPop(e.clientX, e.clientY); });
     el.addEventListener("mouseleave", () => { pop.style.display = "none"; });
@@ -1795,7 +1796,9 @@ body{{margin:0;background:transparent;color:#0f172a;}}
 table{{width:100%;border-collapse:collapse;font-size:11.6px;}}
 th{{position:sticky;top:0;background:#f8fafc;color:#475569;padding:8px 8px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #e2e8f0;white-space:nowrap;}}
 td{{padding:6px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap;font-variant-numeric:tabular-nums;}}
-tr.mrow:hover td{{background:#f0f9ff;cursor:pointer;}}
+tr.mrow:hover td{{background:#f0f9ff;}}
+td{{user-select:text;-webkit-user-select:text;}}
+td.sym{{cursor:pointer;}}
 .sym a{{color:#0f172a;text-decoration:none;font-weight:900;}}
 .sym a:hover{{color:#0284c7;text-decoration:underline;}}
 .n{{text-align:right;}} .m{{color:#64748b;}}
@@ -1815,7 +1818,7 @@ const SHOW_BB_FILL = {json.dumps(bool(cfg.get('show_bb_fill_hover', False)) if c
 {_HOVER_PORTAL_JS}
 const META = pWin.__bbmMeta || {{}};
 const CHARTS = pWin.__bbmCharts || {{}};
-bindHover("tr.mrow");
+bindHover("tr.mrow td.sym");
 </script></body></html>"""
 
 
@@ -2024,7 +2027,9 @@ body{{margin:0;background:transparent;color:#0f172a;}}
 table{{width:100%;border-collapse:collapse;font-size:11.5px;}}
 th{{position:sticky;top:0;background:#f8fafc;color:#475569;padding:8px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #e2e8f0;white-space:nowrap;}}
 td{{padding:6px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap;font-variant-numeric:tabular-nums;}}
-tr.mrow:hover td{{background:#f0f9ff;cursor:pointer;}}
+tr.mrow:hover td{{background:#f0f9ff;}}
+td{{user-select:text;-webkit-user-select:text;}}
+td.sym{{cursor:pointer;}}
 .sym a{{color:#0f172a;text-decoration:none;font-weight:900;}}
 .sym a:hover{{color:#0284c7;text-decoration:underline;}}
 .n{{text-align:right;}}
@@ -2042,7 +2047,7 @@ const SHOW_BB_FILL = {json.dumps(bool(cfg.get('show_bb_fill_hover', False)) if c
 {_HOVER_PORTAL_JS}
 const META = pWin.__bbmMeta || {{}};
 const CHARTS = pWin.__bbmCharts || {{}};
-bindHover("tr.mrow");
+bindHover("tr.mrow td.sym");
 </script></body></html>"""
             components.html(wl_html, height=min(480, max(180, 62 + len(wl) * 32)), scrolling=True)
 
@@ -2230,7 +2235,9 @@ body{{margin:0;background:transparent;color:#0f172a;}}
 table{{width:100%;border-collapse:collapse;font-size:11.5px;}}
 th{{position:sticky;top:0;background:#f8fafc;color:#475569;padding:8px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #e2e8f0;white-space:nowrap;}}
 td{{padding:6px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap;font-variant-numeric:tabular-nums;}}
-tr.mrow:hover td{{background:#f0f9ff;cursor:pointer;}}
+tr.mrow:hover td{{background:#f0f9ff;}}
+td{{user-select:text;-webkit-user-select:text;}}
+td.sym{{cursor:pointer;}}
 .sym a{{color:#0f172a;text-decoration:none;font-weight:900;}}
 .sym a:hover{{color:#0284c7;text-decoration:underline;}}
 .n{{text-align:right;}}
@@ -2247,7 +2254,7 @@ const SHOW_BB_FILL = {json.dumps(bool(cfg.get('show_bb_fill_hover', False)) if c
 {_HOVER_PORTAL_JS}
 const META = pWin.__bbmMeta || {{}};
 const CHARTS = pWin.__bbmCharts || {{}};
-bindHover("tr.mrow");
+bindHover("tr.mrow td.sym");
 </script></body></html>"""
                     components.html(opt_html, height=min(620, max(180, 62 + len(pairs) * 32)), scrolling=True)
 
