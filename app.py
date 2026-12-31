@@ -1367,21 +1367,25 @@ pSt.textContent = `
   background:#ffffff; border:1px solid #cbd5e1; border-radius:13px;
   box-shadow:0 24px 56px rgba(15,23,42,0.26); padding:9px 11px; color:#0f172a;
 }
-#bbm-dk-pop .rz { position:absolute; z-index:30; }
-#bbm-dk-pop .rz-n { top:-4px; left:14px; right:14px; height:9px; cursor:ns-resize; }
-#bbm-dk-pop .rz-s { bottom:-4px; left:14px; right:14px; height:9px; cursor:ns-resize; }
-#bbm-dk-pop .rz-e { right:-4px; top:14px; bottom:14px; width:9px; cursor:ew-resize; }
-#bbm-dk-pop .rz-w { left:-4px; top:14px; bottom:14px; width:9px; cursor:ew-resize; }
-#bbm-dk-pop .rz-nw { top:-5px; left:-5px; width:15px; height:15px; cursor:nwse-resize; }
-#bbm-dk-pop .rz-ne { top:-5px; right:-5px; width:15px; height:15px; cursor:nesw-resize; }
-#bbm-dk-pop .rz-sw { bottom:-5px; left:-5px; width:15px; height:15px; cursor:nesw-resize; }
-#bbm-dk-pop .rz-se { bottom:-5px; right:-5px; width:16px; height:16px; cursor:nwse-resize; }
+#bbm-dk-pop .rz { position:absolute; z-index:45; touch-action:none; background:transparent; }
+#bbm-dk-pop .rz-n { top:-6px; left:14px; right:14px; height:12px; cursor:ns-resize; }
+#bbm-dk-pop .rz-s { bottom:-6px; left:14px; right:14px; height:12px; cursor:ns-resize; }
+#bbm-dk-pop .rz-e { right:-6px; top:14px; bottom:14px; width:12px; cursor:ew-resize; }
+#bbm-dk-pop .rz-w { left:-6px; top:14px; bottom:14px; width:12px; cursor:ew-resize; }
+#bbm-dk-pop .rz-nw { top:-7px; left:-7px; width:19px; height:19px; cursor:nwse-resize; }
+#bbm-dk-pop .rz-ne { top:-7px; right:-7px; width:19px; height:19px; cursor:nesw-resize; }
+#bbm-dk-pop .rz-sw { bottom:-7px; left:-7px; width:19px; height:19px; cursor:nesw-resize; }
+#bbm-dk-pop .rz-se { bottom:-7px; right:-7px; width:20px; height:20px; cursor:nwse-resize; }
 #bbm-dk-pop .rz-se::after {
-  content:""; position:absolute; right:5px; bottom:5px; width:8px; height:8px;
+  content:""; position:absolute; right:6px; bottom:6px; width:9px; height:9px;
   border-right:2px solid #94a3b8; border-bottom:2px solid #94a3b8; border-bottom-right-radius:3px;
-  opacity:0.75; pointer-events:none;
+  opacity:0.8; pointer-events:none;
 }
 #bbm-dk-pop .rz-se:hover::after { border-color:#0284c7; opacity:1; }
+#bbm-rz-shield {
+  position:fixed; inset:0; z-index:2147483500; background:transparent;
+  touch-action:none; user-select:none;
+}
 #bbm-dk-pop .h { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:6px; font-size:12px; flex-wrap:wrap; }
 #bbm-dk-pop .hr { display:flex; align-items:center; gap:6px; }
 #bbm-dk-pop .xbtn {
@@ -1871,37 +1875,43 @@ function loadSavedPopSize() {
 }
 function applyPopDimensions(w, h) {
   const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
-  const fw = Math.max(Math.min(420, vw - 16), Math.min(vw - 14, Math.round(w)));
-  const fh = Math.max(Math.min(340, vh - 16), Math.min(vh - 14, Math.round(h)));
+  const fw = Math.max(Math.min(420, vw - 16), Math.min(vw - 12, Math.round(w)));
+  const fh = Math.max(Math.min(340, vh - 16), Math.min(vh - 12, Math.round(h)));
   pop.style.width = fw + "px";
   pop.style.height = fh + "px";
   const hdr = pop.querySelector("#bbm-pop-hdr"), ftr = pop.querySelector("#bbm-pop-ftr");
-  const chromeH = (hdr ? hdr.offsetHeight : 32) + (ftr ? ftr.offsetHeight : 22) + 32;
-  const stageH = Math.max(240, fh - chromeH);
+  const chromeH = (hdr ? hdr.offsetHeight : 32) + (ftr ? ftr.offsetHeight : 22) + 34;
+  const stageH = Math.max(220, fh - chromeH);
+  // Exact inner chart width = popup width - (11px*2 padding + 1px*2 pop border + 1px*2 shell border = 26px)
+  const chartW = Math.max(260, fw - 26);
   const st = pWin.__bbmPopLwc;
   if (st && st.shell) {
+    st.shell.style.width = chartW + "px";
     const h1 = Math.round(stageH * 0.49), h2 = Math.round(stageH * 0.16), h3 = Math.round(stageH * 0.16), h4 = Math.max(66, stageH - h1 - h2 - h3);
     const hs = [h1, h2, h3, h4];
     const ps = [st.p1, st.p2, st.p3, st.p4];
     ps.forEach((el, i) => { el.style.height = hs[i] + "px"; });
-    st.all.forEach((ch, i) => { ch.applyOptions({ width: Math.max(260, ps[i].clientWidth || (fw - 24)), height: hs[i] }); });
+    st.all.forEach((ch, i) => { ch.applyOptions({ width: chartW, height: hs[i] }); });
     pWin.requestAnimationFrame(st.drawOv);
   }
   return { w: fw, h: fh };
 }
 function ensurePopResizers() {
-  if (pop.querySelector(".rz")) return;
-  const dirs = ["n","s","e","w","nw","ne","sw","se"];
-  dirs.forEach(d => {
+  if (pop.querySelector(".rz") && pWin.__bbmRzVer === 2) return;
+  pop.querySelectorAll(".rz").forEach(el => el.remove());
+  pWin.__bbmRzVer = 2;
+  const curMap = { n:"ns-resize", s:"ns-resize", e:"ew-resize", w:"ew-resize", nw:"nwse-resize", se:"nwse-resize", ne:"nesw-resize", sw:"nesw-resize" };
+  ["n","s","e","w","nw","ne","sw","se"].forEach(d => {
     const h = pDoc.createElement("div");
     h.className = "rz rz-" + d;
     h.dataset.rz = d;
     pop.appendChild(h);
     h.addEventListener("pointerdown", e => {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault(); e.stopPropagation();
       cancelHidePop();
       pWin.__bbmResizing = true;
+      pWin.__bbmInteracting = true;
       pWin.__bbmOverPop = true;
       const startX = e.clientX, startY = e.clientY;
       const r = pop.getBoundingClientRect();
@@ -1910,7 +1920,15 @@ function ensurePopResizers() {
       const minW = Math.min(420, vw - 16), minH = Math.min(340, vh - 16);
       const prevSel = pDoc.body.style.userSelect;
       pDoc.body.style.userSelect = "none";
+      // Full-screen shield prevents Streamlit iframes from swallowing pointermove/pointerup during fast drags!
+      const oldShield = pDoc.getElementById("bbm-rz-shield");
+      if (oldShield) oldShield.remove();
+      const shield = pDoc.createElement("div");
+      shield.id = "bbm-rz-shield";
+      shield.style.cursor = curMap[d] || "default";
+      pDoc.body.appendChild(shield);
       const onMove = (mv) => {
+        mv.preventDefault();
         const dx = mv.clientX - startX, dy = mv.clientY - startY;
         let nL = sL, nT = sT, nW = sW, nH = sH;
         if (d.includes("e")) nW = Math.max(minW, Math.min(vw - sL - 6, sW + dx));
@@ -1923,13 +1941,19 @@ function ensurePopResizers() {
       };
       const onUp = () => {
         pWin.__bbmResizing = false;
+        pWin.__bbmInteracting = false;
         pDoc.body.style.userSelect = prevSel;
-        pDoc.removeEventListener("pointermove", onMove, true);
-        pDoc.removeEventListener("pointerup", onUp, true);
+        shield.remove();
+        pWin.removeEventListener("pointermove", onMove, true);
+        pWin.removeEventListener("pointerup", onUp, true);
+        pWin.removeEventListener("pointercancel", onUp, true);
+        pWin.removeEventListener("blur", onUp);
         try { if (pWin.__bbmPopSize && pWin.localStorage) pWin.localStorage.setItem("bbmPopSize", JSON.stringify(pWin.__bbmPopSize)); } catch (err) {}
       };
-      pDoc.addEventListener("pointermove", onMove, true);
-      pDoc.addEventListener("pointerup", onUp, true);
+      pWin.addEventListener("pointermove", onMove, true);
+      pWin.addEventListener("pointerup", onUp, true);
+      pWin.addEventListener("pointercancel", onUp, true);
+      pWin.addEventListener("blur", onUp);
     });
   });
 }
