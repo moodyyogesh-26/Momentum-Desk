@@ -707,18 +707,18 @@ const mkLine = (chart, color, width, dash=false, lastVal=false) => chart.addLine
   color, lineWidth: width, lineStyle: dash ? 2 : 0,
   priceLineVisible: false, lastValueVisible: lastVal, crosshairMarkerVisible: false,
 }});
-const sUOut = mkLine(c1, "rgba(4,120,87,0.72)", 1.3);
-const sUIn  = mkLine(c1, "#059669", 1.5);
-const sBas  = mkLine(c1, "#2563eb", 1.6);
-const sLIn  = mkLine(c1, "#e11d48", 1.5);
-const sLOut = mkLine(c1, "rgba(190,18,60,0.72)", 1.3);
+const sUOut = mkLine(c1, "rgba(4,120,87,0.72)", 1);
+const sUIn  = mkLine(c1, "#059669", 1);
+const sBas  = mkLine(c1, "#2563eb", 1);
+const sLIn  = mkLine(c1, "#e11d48", 1);
+const sLOut = mkLine(c1, "rgba(190,18,60,0.72)", 1);
 sUOut.setData(uOutD); sUIn.setData(uInD); sBas.setData(basD); sLIn.setData(lInD); sLOut.setData(lOutD);
 
 // MSH / MSL badges are drawn on the 60fps Canvas overlay as authentic TradingView rounded pills (no arrows!)
 
 // ---- PANE 2: Strength Meter (SM) ----
-const sSm  = mkLine(c2, "#0284c7", 1.6, false, true);
-const sMtr = mkLine(c2, "#9333ea", 1.4, false, true);
+const sSm  = mkLine(c2, "#0284c7", 1, false, true);
+const sMtr = mkLine(c2, "#9333ea", 1, false, true);
 sSm.setData(smSD); sMtr.setData(smMD);
 [[80, "#e11d48"], [50, "#94a3b8"], [20, "#059669"]].forEach(([p, col]) => sSm.createPriceLine({{ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }}));
 c2.priceScale("right").applyOptions({{ scaleMargins: {{ top: 0.16, bottom: 0.12 }} }});
@@ -746,13 +746,13 @@ const sSmiBgNeg = c3.addBaselineSeries({{
 sSmiBgPos.setData(primarySmiD); sSmiBgNeg.setData(primarySmiD);
 let sSf = null, sSfSig = null, sSs = null, sSsSig = null;
 if (SMI_MODE !== "Smooth (55,21,21)") {{
-  sSf = mkLine(c3, "#0284c7", 1.5, false, true);
-  sSfSig = mkLine(c3, "#d97706", 1.3, false, SMI_MODE === "Fast (21,3,3)");
+  sSf = mkLine(c3, "#0284c7", 1, false, true);
+  sSfSig = mkLine(c3, "#d97706", 1, false, SMI_MODE === "Fast (21,3,3)");
   sSf.setData(sfD); sSfSig.setData(sfSigD);
 }}
 if (SMI_MODE !== "Fast (21,3,3)") {{
-  sSs = mkLine(c3, "#9333ea", 1.6, SMI_MODE === "Dual (Both)", true);
-  sSsSig = mkLine(c3, "#e11d48", 1.3, false, SMI_MODE === "Smooth (55,21,21)");
+  sSs = mkLine(c3, "#9333ea", 1, SMI_MODE === "Dual (Both)", true);
+  sSsSig = mkLine(c3, "#e11d48", 1, false, SMI_MODE === "Smooth (55,21,21)");
   sSs.setData(ssD); sSsSig.setData(ssSigD);
 }}
 const smiRef = sSf || sSs;
@@ -760,8 +760,8 @@ if (smiRef) [[40, "#059669"], [0, "#94a3b8"], [-40, "#e11d48"]].forEach(([p, col
 c3.priceScale("right").applyOptions({{ scaleMargins: {{ top: 0.24, bottom: 0.16 }} }});
 
 // ---- PANE 4: CRS (NIFTY, 50) — no crosshair dots/bubbles! ----
-const sCrs = c4.addLineSeries({{ color: "#0f172a", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {{ type: "price", precision: 3, minMove: 0.001 }} }});
-const sCrsMa = c4.addLineSeries({{ color: "#2563eb", lineWidth: 1.3, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {{ type: "price", precision: 3, minMove: 0.001 }} }});
+const sCrs = c4.addLineSeries({{ color: "#0f172a", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {{ type: "price", precision: 3, minMove: 0.001 }} }});
+const sCrsMa = c4.addLineSeries({{ color: "#2563eb", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {{ type: "price", precision: 3, minMove: 0.001 }} }});
 sCrs.setData(crsD); sCrsMa.setData(crsMaD);
 c4.priceScale("right").applyOptions({{ scaleMargins: {{ top: 0.22, bottom: 0.20 }} }});
 
@@ -2081,18 +2081,18 @@ function ensurePopLwc(stageEl) {
     priceLineVisible: true, lastValueVisible: true, priceLineColor: "#0f172a", priceLineWidth: 1, priceLineStyle: 2,
   });
   const mkL = (ch, col, w, dash=false, lv=false) => ch.addLineSeries({ color: col, lineWidth: w, lineStyle: dash ? 2 : 0, priceLineVisible: false, lastValueVisible: lv, crosshairMarkerVisible: false });
-  const sUOut = mkL(c1, "rgba(4,120,87,0.72)", 1.15), sUIn = mkL(c1, "#059669", 1.35), sBas = mkL(c1, "#2563eb", 1.45), sLIn = mkL(c1, "#e11d48", 1.35), sLOut = mkL(c1, "rgba(190,18,60,0.72)", 1.15);
-  const sSm = mkL(c2, "#0284c7", 1.45, false, true), sMtr = mkL(c2, "#9333ea", 1.25, false, true);
+  const sUOut = mkL(c1, "rgba(4,120,87,0.72)", 1), sUIn = mkL(c1, "#059669", 1), sBas = mkL(c1, "#2563eb", 1), sLIn = mkL(c1, "#e11d48", 1), sLOut = mkL(c1, "rgba(190,18,60,0.72)", 1);
+  const sSm = mkL(c2, "#0284c7", 1, false, true), sMtr = mkL(c2, "#9333ea", 1, false, true);
   [[80, "#e11d48"], [50, "#94a3b8"], [20, "#059669"]].forEach(([p, col]) => sSm.createPriceLine({ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
   c2.priceScale("right").applyOptions({ scaleMargins: { top: 0.18, bottom: 0.14 } });
   const sBgP = c3.addBaselineSeries({ baseValue: { type: "price", price: 40 }, topLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(8,153,129,0.34)", topFillColor2: "rgba(8,153,129,0.04)", bottomLineColor: "rgba(0,0,0,0)", bottomFillColor1: "rgba(0,0,0,0)", bottomFillColor2: "rgba(0,0,0,0)", priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
   const sBgN = c3.addBaselineSeries({ baseValue: { type: "price", price: -40 }, topLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(0,0,0,0)", topFillColor2: "rgba(0,0,0,0)", bottomLineColor: "rgba(0,0,0,0)", bottomFillColor1: "rgba(242,54,69,0.04)", bottomFillColor2: "rgba(242,54,69,0.34)", priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-  const sSf = mkL(c3, "#0284c7", 1.35, false, true), sSfSig = mkL(c3, "#d97706", 1.15, false, true);
-  const sSs = mkL(c3, "#9333ea", 1.45, false, true), sSsSig = mkL(c3, "#e11d48", 1.15, false, true);
+  const sSf = mkL(c3, "#0284c7", 1, false, true), sSfSig = mkL(c3, "#d97706", 1, false, true);
+  const sSs = mkL(c3, "#9333ea", 1, false, true), sSsSig = mkL(c3, "#e11d48", 1, false, true);
   [[40, "#059669"], [0, "#94a3b8"], [-40, "#e11d48"]].forEach(([p, col]) => sSf.createPriceLine({ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
   c3.priceScale("right").applyOptions({ scaleMargins: { top: 0.24, bottom: 0.16 } });
-  const sCrs = c4.addLineSeries({ color: "#0f172a", lineWidth: 1.35, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 3, minMove: 0.001 } });
-  const sCrsMa = c4.addLineSeries({ color: "#2563eb", lineWidth: 1.2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 3, minMove: 0.001 } });
+  const sCrs = c4.addLineSeries({ color: "#0f172a", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 3, minMove: 0.001 } });
+  const sCrsMa = c4.addLineSeries({ color: "#2563eb", lineWidth: 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 3, minMove: 0.001 } });
   c4.priceScale("right").applyOptions({ scaleMargins: { top: 0.22, bottom: 0.20 } });
 
   const state = { shell, p1, p2, p3, p4, all, c1, c2, c3, c4, candleS, sUOut, sUIn, sBas, sLIn, sLOut, sSm, sMtr, sBgP, sBgN, sSf, sSfSig, sSs, sSsSig, sCrs, sCrsMa, bars: [], times: [], pins: [], tIdx: new Map(), isDaily: false, smiMode: "Fast (21,3,3)", showStruct: true, showFill: false, sfLbl: "21,3,3", ssLbl: "55,21,21", activePane: -1, syncingR: false, syncingX: false, momEl, rsiEl, leg1, leg2, leg3, leg4, vxh, tp, cv, ctx2 };
