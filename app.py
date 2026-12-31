@@ -2250,9 +2250,9 @@ el.addEventListener("touchend", e => {{ const n = Date.now(); if (n - lt < 380) 
                 _wb_svg = _build_4pane_svg(payload, smi_mode=smi_mode, width=920, height=580, show_struct=cfg["show_struct_hover"], show_bb_fill=cfg["show_bb_fill_hover"], smi_fast=smi_fast, smi_smooth=smi_smooth)
                 _wb_chart_html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;}}
-body{{margin:0;padding:0;background:transparent;}}
+body{{margin:0;padding:0 0 4px;background:transparent;}}
 .wb-wrap{{cursor:pointer;user-select:none;-webkit-user-select:none;}}
-.note{{text-align:right;font-size:11.6px;color:#64748b;margin-top:6px;padding-right:2px;cursor:pointer;}}
+.note{{text-align:right;font-size:12px;color:#475569;margin-top:7px;padding-right:4px;cursor:pointer;user-select:none;}}
 .note b{{color:#0284c7;}}
 </style></head><body>
 <div id="wb-chart" class="wb-wrap" title="Double-click to open {html_lib.escape(pick)} in TradingView">{_wb_svg}</div>
@@ -2267,8 +2267,23 @@ const openTV = () => {{ const w = (() => {{ try {{ return window.parent || windo
   let lt = 0;
   el.addEventListener("touchend", e => {{ const n = Date.now(); if (n - lt < 380) {{ e.preventDefault(); openTV(); lt = 0; }} else {{ lt = n; }} }});
 }});
+const fitFrame = () => {{
+  try {{
+    const fe = window.frameElement;
+    if (!fe) return;
+    const h = Math.ceil(document.body.getBoundingClientRect().height) + 6;
+    if (h > 100) fe.style.height = h + "px";
+  }} catch (e) {{}}
+}};
+window.addEventListener("load", fitFrame);
+window.addEventListener("resize", fitFrame);
+if (typeof ResizeObserver !== "undefined") {{
+  new ResizeObserver(fitFrame).observe(document.body);
+}}
+setTimeout(fitFrame, 60);
+setTimeout(fitFrame, 250);
 </script></body></html>"""
-                components.html(_wb_chart_html, height=620, scrolling=False)
+                components.html(_wb_chart_html, height=700, scrolling=False)
 
             with wbp:
                 _f = lambda x: f"{float(x):,.2f}" if (x is not None and pd.notna(x)) else "—"
