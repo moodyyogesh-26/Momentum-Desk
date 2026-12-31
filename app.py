@@ -1362,12 +1362,11 @@ if (!pSt) { pSt = pDoc.createElement("style"); pSt.id = "bbm-dk-pop-css"; pDoc.h
 pSt.textContent = `
 #bbm-dk-pop, #bbm-dk-pop *, #bbm-dk-ctx, #bbm-dk-ctx *, #bbm-dk-toast { box-sizing:border-box; font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif; }
 #bbm-dk-pop {
-  display:none; position:fixed; z-index:2147483000; pointer-events:none;
-  width:min(562px, calc(100vw - 18px)); max-height:calc(100vh - 20px); overflow:auto;
+  display:none; position:fixed; z-index:2147483000; pointer-events:auto;
+  width:min(760px, calc(100vw - 20px)); max-height:calc(100vh - 18px); overflow:auto;
   background:#ffffff; border:1px solid #cbd5e1; border-radius:13px;
-  box-shadow:0 20px 46px rgba(15,23,42,0.22); padding:10px 11px; color:#0f172a;
+  box-shadow:0 24px 56px rgba(15,23,42,0.26); padding:9px 11px; color:#0f172a;
 }
-#bbm-dk-pop.pinned { pointer-events:auto; }
 #bbm-dk-pop .h { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:6px; font-size:12px; flex-wrap:wrap; }
 #bbm-dk-pop .hr { display:flex; align-items:center; gap:6px; }
 #bbm-dk-pop .xbtn {
@@ -1375,6 +1374,20 @@ pSt.textContent = `
   width:24px; height:24px; line-height:20px; font-size:13px; font-weight:800; cursor:pointer; padding:0;
 }
 #bbm-dk-pop .xbtn:hover { background:#fee2e2; color:#b91c1c; border-color:#fecaca; }
+#bbm-dk-pop .pfit {
+  border:1px solid #cbd5e1; background:#ffffff; color:#334155; border-radius:6px;
+  padding:2px 7px; font-size:10px; font-weight:800; cursor:pointer; line-height:1.4;
+}
+#bbm-dk-pop .pfit:hover { background:#f0f9ff; color:#0284c7; border-color:#7dd3fc; }
+#bbm-dk-pop .lwc-shell { position:relative; background:#fff; border:1px solid #d5dce6; border-radius:8px; overflow:hidden; }
+#bbm-dk-pop .lwc-pane { position:relative; width:100%; border-bottom:1px solid #e2e8f0; }
+#bbm-dk-pop .lwc-pane.last { border-bottom:none; }
+#bbm-dk-pop .lwc-leg { position:absolute; top:3px; left:6px; z-index:10; pointer-events:none; background:rgba(255,255,255,0.88); padding:1px 5px; border-radius:3px; font-size:9.6px; font-weight:700; color:#475569; font-variant-numeric:tabular-nums; }
+#bbm-dk-pop .lwc-mom { position:absolute; top:3px; right:74px; z-index:10; pointer-events:none; padding:1.5px 7px; border-radius:4px; font-size:9.3px; font-weight:800; border:1px solid transparent; }
+#bbm-dk-pop .lwc-rsi { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9; pointer-events:none; background:rgba(255,255,255,0.92); border:1px solid #cbd5e1; border-radius:5px; padding:2px 7px; font-size:9.2px; font-weight:900; }
+#bbm-dk-pop .lwc-cv { position:absolute; inset:0; z-index:6; pointer-events:none; }
+#bbm-dk-pop .lwc-vxh { position:absolute; top:0; bottom:24px; width:0; border-left:1px dashed #64748b; z-index:12; pointer-events:none; display:none; }
+#bbm-dk-pop .lwc-tp { position:absolute; bottom:2px; transform:translateX(-50%); background:#0f172a; color:#fff; font-size:9.5px; font-weight:700; padding:2px 7px; border-radius:3px; white-space:nowrap; z-index:14; pointer-events:none; display:none; font-variant-numeric:tabular-nums; }
 #bbm-dk-pop .t { font-weight:900; color:#0f172a; }
 #bbm-dk-pop .m { font-size:10.5px; font-weight:700; color:#475569; }
 #bbm-dk-pop .f { font-size:10.2px; color:#64748b; margin-top:5px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; }
@@ -1777,13 +1790,239 @@ function renderLight4Pane(ch, W, H, smiMode) {
   out.push('</svg>');
   return out.join("");
 }
+function cancelHidePop() { clearTimeout(pWin.__bbmPopHideT); pWin.__bbmPopHideT = null; }
+function scheduleHidePop(ms) {
+  if (pop.classList.contains("pinned")) return;
+  cancelHidePop();
+  pWin.__bbmPopHideT = pWin.setTimeout(() => {
+    if (!pop.classList.contains("pinned") && !pWin.__bbmOverPop) pop.style.display = "none";
+  }, ms || 220);
+}
+if (!pWin.__bbmPopBind) {
+  pWin.__bbmPopBind = true;
+  pWin.__bbmOverPop = false;
+  pop.addEventListener("pointerenter", () => { pWin.__bbmOverPop = true; cancelHidePop(); });
+  pop.addEventListener("pointerleave", () => { pWin.__bbmOverPop = false; scheduleHidePop(160); });
+}
+function ensurePopLwc(stageEl) {
+  const LWC = pWin.LightweightCharts;
+  if (!LWC) return null;
+  if (pWin.__bbmPopLwc && pWin.__bbmPopLwc.shell && stageEl.contains(pWin.__bbmPopLwc.shell)) return pWin.__bbmPopLwc;
+  if (pWin.__bbmPopLwc && pWin.__bbmPopLwc.shell) {
+    stageEl.innerHTML = "";
+    stageEl.appendChild(pWin.__bbmPopLwc.shell);
+    return pWin.__bbmPopLwc;
+  }
+  const shell = pDoc.createElement("div");
+  shell.className = "lwc-shell";
+  shell.innerHTML =
+    '<div class="lwc-pane" data-p="1" style="height:228px;"><canvas class="lwc-cv"></canvas><div class="lwc-leg" data-l="1"></div><div class="lwc-mom"></div></div>' +
+    '<div class="lwc-pane" data-p="2" style="height:74px;"><div class="lwc-leg" data-l="2"></div><div class="lwc-rsi"></div></div>' +
+    '<div class="lwc-pane" data-p="3" style="height:74px;"><div class="lwc-leg" data-l="3"></div></div>' +
+    '<div class="lwc-pane last" data-p="4" style="height:88px;"><div class="lwc-leg" data-l="4"></div></div>' +
+    '<div class="lwc-vxh"></div><div class="lwc-tp"></div>';
+  stageEl.innerHTML = "";
+  stageEl.appendChild(shell);
+  const p1 = shell.querySelector('[data-p="1"]'), p2 = shell.querySelector('[data-p="2"]'), p3 = shell.querySelector('[data-p="3"]'), p4 = shell.querySelector('[data-p="4"]');
+  const cv = shell.querySelector(".lwc-cv"), ctx2 = cv.getContext("2d");
+  const leg1 = shell.querySelector('[data-l="1"]'), leg2 = shell.querySelector('[data-l="2"]'), leg3 = shell.querySelector('[data-l="3"]'), leg4 = shell.querySelector('[data-l="4"]');
+  const momEl = shell.querySelector(".lwc-mom"), rsiEl = shell.querySelector(".lwc-rsi");
+  const vxh = shell.querySelector(".lwc-vxh"), tp = shell.querySelector(".lwc-tp");
+  const mkOpts = (el, showT) => ({
+    width: Math.max(280, el.clientWidth || 720), height: el.clientHeight || 80,
+    layout: { background: { type: "solid", color: "#ffffff" }, textColor: "#475569", fontSize: 10, attributionLogo: showT },
+    grid: { vertLines: { color: "#f1f5f9" }, horzLines: { color: "#f1f5f9" } },
+    crosshair: { mode: LWC.CrosshairMode.Normal, vertLine: { visible: false, labelVisible: false }, horzLine: { color: "#64748b", width: 1, style: 2, labelBackgroundColor: "#0f172a" } },
+    rightPriceScale: { borderColor: "#dce3ec", minimumWidth: 68, scaleMargins: { top: 0.14, bottom: 0.08 } },
+    timeScale: { borderColor: "#dce3ec", visible: showT, timeVisible: true, secondsVisible: false, rightOffset: 3, barSpacing: 7, minBarSpacing: 0.5 },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
+  });
+  const c1 = LWC.createChart(p1, mkOpts(p1, false));
+  const c2 = LWC.createChart(p2, mkOpts(p2, false));
+  const c3 = LWC.createChart(p3, mkOpts(p3, false));
+  const c4 = LWC.createChart(p4, mkOpts(p4, true));
+  const all = [c1, c2, c3, c4];
+  const candleS = c1.addCandlestickSeries({
+    upColor: "#ffffff", downColor: "#1e293b", borderUpColor: "#1e293b", borderDownColor: "#1e293b",
+    wickUpColor: "#334155", wickDownColor: "#1e293b",
+    priceLineVisible: true, lastValueVisible: true, priceLineColor: "#0f172a", priceLineWidth: 1, priceLineStyle: 2,
+  });
+  const mkL = (ch, col, w, dash=false, lv=false) => ch.addLineSeries({ color: col, lineWidth: w, lineStyle: dash ? 2 : 0, priceLineVisible: false, lastValueVisible: lv, crosshairMarkerVisible: false });
+  const sUOut = mkL(c1, "rgba(4,120,87,0.72)", 1.15), sUIn = mkL(c1, "#059669", 1.35), sBas = mkL(c1, "#2563eb", 1.45), sLIn = mkL(c1, "#e11d48", 1.35), sLOut = mkL(c1, "rgba(190,18,60,0.72)", 1.15);
+  const sSm = mkL(c2, "#0284c7", 1.45, false, true), sMtr = mkL(c2, "#9333ea", 1.25, false, true);
+  [[80, "#e11d48"], [50, "#94a3b8"], [20, "#059669"]].forEach(([p, col]) => sSm.createPriceLine({ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+  c2.priceScale("right").applyOptions({ scaleMargins: { top: 0.18, bottom: 0.14 } });
+  const sBgP = c3.addBaselineSeries({ baseValue: { type: "price", price: 40 }, topLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(8,153,129,0.34)", topFillColor2: "rgba(8,153,129,0.04)", bottomLineColor: "rgba(0,0,0,0)", bottomFillColor1: "rgba(0,0,0,0)", bottomFillColor2: "rgba(0,0,0,0)", priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  const sBgN = c3.addBaselineSeries({ baseValue: { type: "price", price: -40 }, topLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(0,0,0,0)", topFillColor2: "rgba(0,0,0,0)", bottomLineColor: "rgba(0,0,0,0)", bottomFillColor1: "rgba(242,54,69,0.04)", bottomFillColor2: "rgba(242,54,69,0.34)", priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  const sSf = mkL(c3, "#0284c7", 1.35, false, true), sSfSig = mkL(c3, "#d97706", 1.15, false, true);
+  const sSs = mkL(c3, "#9333ea", 1.45, false, true), sSsSig = mkL(c3, "#e11d48", 1.15, false, true);
+  [[40, "#059669"], [0, "#94a3b8"], [-40, "#e11d48"]].forEach(([p, col]) => sSf.createPriceLine({ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+  c3.priceScale("right").applyOptions({ scaleMargins: { top: 0.24, bottom: 0.16 } });
+  const sCrs = c4.addLineSeries({ color: "#0f172a", lineWidth: 1.35, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 3, minMove: 0.001 } });
+  const sCrsMa = c4.addLineSeries({ color: "#2563eb", lineWidth: 1.2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: 3, minMove: 0.001 } });
+  c4.priceScale("right").applyOptions({ scaleMargins: { top: 0.22, bottom: 0.20 } });
+
+  const state = { shell, p1, p2, p3, p4, all, c1, c2, c3, c4, candleS, sUOut, sUIn, sBas, sLIn, sLOut, sSm, sMtr, sBgP, sBgN, sSf, sSfSig, sSs, sSsSig, sCrs, sCrsMa, bars: [], times: [], pins: [], tIdx: new Map(), isDaily: false, smiMode: "Fast (21,3,3)", showStruct: true, showFill: false, sfLbl: "21,3,3", ssLbl: "55,21,21", activePane: -1, syncingR: false, syncingX: false, momEl, rsiEl, leg1, leg2, leg3, leg4, vxh, tp, cv, ctx2 };
+  const fp = v => (v === null || v === undefined ? "—" : (Math.abs(v) >= 1000 ? Number(v).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Number(v).toFixed(2)));
+  const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MOS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const fmtT = ep => { const d = new Date(ep * 1000); const dd = String(d.getUTCDate()).padStart(2, "0"), yy = String(d.getUTCFullYear()).slice(-2), hh = String(d.getUTCHours()).padStart(2, "0"), mm = String(d.getUTCMinutes()).padStart(2, "0"); return state.isDaily ? (DAYS[d.getUTCDay()] + " " + dd + " " + MOS[d.getUTCMonth()] + " '" + yy) : (DAYS[d.getUTCDay()] + " " + dd + " " + MOS[d.getUTCMonth()] + " '" + yy + "  " + hh + ":" + mm); };
+  state.drawOv = () => {
+    const w = p1.clientWidth, h = p1.clientHeight, dpr = pWin.devicePixelRatio || 1;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + "px"; cv.style.height = h + "px"; }
+    ctx2.setTransform(dpr, 0, 0, dpr, 0, 0); ctx2.clearRect(0, 0, w, h);
+    const plotW = w - (c1.priceScale("right").width() || 68);
+    ctx2.save(); ctx2.beginPath(); ctx2.rect(0, 0, Math.max(0, plotW), h); ctx2.clip();
+    if (state.showFill && state.bars.length) {
+      const poly = (kA, kB, col) => {
+        const top = [], bot = [];
+        for (let i = 0; i < state.bars.length; i++) {
+          const vA = state.bars[i][kA], vB = state.bars[i][kB]; if (vA === null || vB === null) continue;
+          const x = c1.timeScale().timeToCoordinate(state.times[i]), yA = candleS.priceToCoordinate(vA), yB = candleS.priceToCoordinate(vB);
+          if (x === null || yA === null || yB === null) continue; top.push([x, yA]); bot.push([x, yB]);
+        }
+        if (top.length < 2) return;
+        ctx2.fillStyle = col; ctx2.beginPath(); ctx2.moveTo(top[0][0], top[0][1]);
+        for (let i = 1; i < top.length; i++) ctx2.lineTo(top[i][0], top[i][1]);
+        for (let i = bot.length - 1; i >= 0; i--) ctx2.lineTo(bot[i][0], bot[i][1]);
+        ctx2.closePath(); ctx2.fill();
+      };
+      poly(5, 6, "rgba(16,185,129,0.13)"); poly(6, 8, "rgba(124,58,237,0.11)"); poly(8, 9, "rgba(244,63,94,0.13)");
+    }
+    if (state.showStruct && state.pins.length) {
+      const rrect = (x, y, bw, bh, r) => { ctx2.beginPath(); ctx2.moveTo(x+r,y); ctx2.lineTo(x+bw-r,y); ctx2.quadraticCurveTo(x+bw,y,x+bw,y+r); ctx2.lineTo(x+bw,y+bh-r); ctx2.quadraticCurveTo(x+bw,y+bh,x+bw-r,y+bh); ctx2.lineTo(x+r,y+bh); ctx2.quadraticCurveTo(x,y+bh,x,y+bh-r); ctx2.lineTo(x,y+r); ctx2.quadraticCurveTo(x,y,x+r,y); ctx2.closePath(); };
+      ctx2.font = "800 8px ui-sans-serif,-apple-system,Segoe UI,Roboto,sans-serif"; ctx2.textAlign = "center"; ctx2.textBaseline = "middle";
+      const bw = 25, bh = 12.5, tri = 3, pT = [], pB = [];
+      for (const pin of state.pins) {
+        const bi = pin[0], lvl = pin[1], typ = pin[2];
+        if (bi < 0 || bi >= state.times.length || lvl === null || lvl === undefined) continue;
+        const x = c1.timeScale().timeToCoordinate(state.times[bi]), y = candleS.priceToCoordinate(lvl);
+        if (x === null || y === null || x < -20 || x > plotW + 20) continue;
+        if (typ === 1) {
+          let by = Math.max(2, y - bh - tri - 3); for (const q of pT) if (Math.abs(x - q[0]) < bw + 2 && Math.abs(by - q[1]) < bh + 2.5) by = Math.max(2, q[1] - bh - 3);
+          pT.push([x, by]); ctx2.fillStyle = "#fde2e2"; rrect(x - bw/2, by, bw, bh, 3); ctx2.fill();
+          ctx2.beginPath(); ctx2.moveTo(x - tri, by + bh); ctx2.lineTo(x + tri, by + bh); ctx2.lineTo(x, by + bh + tri); ctx2.closePath(); ctx2.fill();
+          ctx2.fillStyle = "#b91c1c"; ctx2.fillText("MSH", x, by + bh/2 + 0.5);
+        } else {
+          let by = Math.min(h - bh - 2, y + tri + 3); for (const q of pB) if (Math.abs(x - q[0]) < bw + 2 && Math.abs(by - q[1]) < bh + 2.5) by = Math.min(h - bh - 2, q[1] + bh + 3);
+          pB.push([x, by]); ctx2.fillStyle = "#dcfce7"; rrect(x - bw/2, by, bw, bh, 3); ctx2.fill();
+          ctx2.beginPath(); ctx2.moveTo(x - tri, by); ctx2.lineTo(x + tri, by); ctx2.lineTo(x, by - tri); ctx2.closePath(); ctx2.fill();
+          ctx2.fillStyle = "#15803d"; ctx2.fillText("MSL", x, by + bh/2 + 0.5);
+        }
+      }
+    }
+    ctx2.restore();
+  };
+  state.renderLeg = (idx) => {
+    const r = state.bars[idx] || state.bars[state.bars.length - 1]; if (!r) return;
+    const chg = (r[4] !== null && r[1] !== null) ? (r[4] - r[1]) : 0, pct = r[1] ? (chg / r[1] * 100) : 0, dc = chg >= 0 ? "#059669" : "#e11d48";
+    leg1.innerHTML = 'O <b style="color:#0f172a">'+fp(r[1])+'</b> H <b style="color:#0f172a">'+fp(r[2])+'</b> L <b style="color:#0f172a">'+fp(r[3])+'</b> C <b style="color:'+dc+'">'+fp(r[4])+'</b> <span style="color:'+dc+'">'+(chg>=0?'+':'')+chg.toFixed(2)+' ('+(pct>=0?'+':'')+pct.toFixed(2)+'%)</span>';
+    leg2.innerHTML = 'SM <b style="color:#0284c7">'+(r[10]??'—')+'</b> · <b style="color:#9333ea">'+(r[11]??'—')+'</b>';
+    const ps = [];
+    if (state.smiMode !== "Smooth (55,21,21)") ps.push('F('+state.sfLbl+') <b style="color:#0284c7">'+(r[13]??'—')+'</b>/<b style="color:#d97706">'+(r[14]??'—')+'</b>');
+    if (state.smiMode !== "Fast (21,3,3)") ps.push('S('+state.ssLbl+') <b style="color:#9333ea">'+(r[15]??'—')+'</b>/<b style="color:#e11d48">'+(r[16]??'—')+'</b>');
+    leg3.innerHTML = 'Stoch MI · ' + ps.join(' | ');
+    leg4.innerHTML = 'CRS50 <b style="color:#0f172a">'+(r[17]??'—')+'</b> · <b style="color:#2563eb">'+(r[18]??'—')+'</b>';
+  };
+  all.forEach((ch, ci) => {
+    ch.timeScale().subscribeVisibleLogicalRangeChange(rng => {
+      if (!rng || state.syncingR) return;
+      state.syncingR = true;
+      all.forEach((o, oi) => { if (oi !== ci) o.timeScale().setVisibleLogicalRange(rng); });
+      state.syncingR = false;
+      pWin.requestAnimationFrame(state.drawOv);
+    });
+  });
+  p1.addEventListener("pointermove", () => pWin.requestAnimationFrame(state.drawOv));
+  p1.addEventListener("wheel", () => pWin.requestAnimationFrame(state.drawOv), { passive: true });
+  [p1, p2, p3, p4].forEach((el, i) => el.addEventListener("pointerenter", () => { state.activePane = i; }));
+  shell.addEventListener("pointerleave", () => { vxh.style.display = "none"; tp.style.display = "none"; all.forEach(o => o.clearCrosshairPosition()); state.renderLeg(state.bars.length - 1); });
+  all.forEach((ch, ci) => {
+    ch.subscribeCrosshairMove(param => {
+      if (state.syncingX || (state.activePane !== -1 && state.activePane !== ci)) return;
+      state.syncingX = true;
+      all.forEach((o, oi) => { if (oi !== ci) o.clearCrosshairPosition(); });
+      const plotW = p1.clientWidth - (c1.priceScale("right").width() || 68);
+      if (!param || !param.time || !param.point || param.point.x < 0 || param.point.x > plotW) {
+        vxh.style.display = "none"; tp.style.display = "none"; state.renderLeg(state.bars.length - 1);
+      } else {
+        const idx = state.tIdx.get(param.time); if (idx !== undefined) state.renderLeg(idx);
+        const xc = ch.timeScale().timeToCoordinate(param.time);
+        if (xc !== null && xc >= 0 && xc <= plotW) {
+          vxh.style.left = xc.toFixed(1) + "px"; vxh.style.display = "block";
+          tp.style.left = Math.max(52, Math.min(plotW - 52, xc)).toFixed(1) + "px"; tp.textContent = fmtT(param.time); tp.style.display = "block";
+        } else { vxh.style.display = "none"; tp.style.display = "none"; }
+      }
+      state.syncingX = false;
+    });
+  });
+  state.fit = () => {
+    all.forEach((ch, i) => { const el = [p1, p2, p3, p4][i]; ch.applyOptions({ width: Math.max(260, el.clientWidth), height: el.clientHeight }); });
+    state.syncingR = true;
+    const rng = { from: -0.5, to: state.bars.length + 2.5 };
+    all.forEach(ch => { ch.priceScale("right").applyOptions({ autoScale: true }); ch.timeScale().setVisibleLogicalRange(rng); });
+    state.syncingR = false;
+    pWin.requestAnimationFrame(state.drawOv);
+  };
+  pWin.__bbmPopLwc = state;
+  return state;
+}
+function updatePopLwc(state, ch, smiMode, showStruct, showFill, sfLbl, ssLbl) {
+  const b = (ch && ch.bars) ? ch.bars : [];
+  const rawT = (ch && ch.times) ? ch.times : [];
+  const times = []; let prev = 0;
+  for (let i = 0; i < b.length; i++) {
+    let t = (rawT[i] !== undefined && rawT[i] !== null) ? Number(rawT[i]) : (1735600000 + i * 900);
+    if (i > 0 && t <= prev) t = prev + 1; prev = t; times.push(t);
+  }
+  state.bars = b; state.times = times; state.pins = (ch && ch.pins) ? ch.pins : [];
+  state.tIdx = new Map(); times.forEach((t, i) => state.tIdx.set(t, i));
+  state.isDaily = String((ch && ch.tf) || "").toUpperCase() === "D";
+  state.smiMode = smiMode; state.showStruct = !!showStruct; state.showFill = !!showFill; state.sfLbl = sfLbl; state.ssLbl = ssLbl;
+  state.c4.timeScale().applyOptions({ timeVisible: !state.isDaily });
+  const cD=[], uO=[], uI=[], ba=[], lI=[], lO=[], smS=[], smM=[], sf=[], sfS=[], ss=[], ssS=[], cr=[], crM=[];
+  for (let i = 0; i < b.length; i++) {
+    const r = b[i], t = times[i];
+    if (r[1] !== null && r[4] !== null) cD.push({ time: t, open: r[1], high: r[2], low: r[3], close: r[4] });
+    if (r[5] !== null) uO.push({ time: t, value: r[5] }); if (r[6] !== null) uI.push({ time: t, value: r[6] });
+    if (r[7] !== null) ba.push({ time: t, value: r[7] }); if (r[8] !== null) lI.push({ time: t, value: r[8] });
+    if (r[9] !== null) lO.push({ time: t, value: r[9] });
+    if (r[10] !== null) smS.push({ time: t, value: r[10] }); if (r[11] !== null) smM.push({ time: t, value: r[11] });
+    if (r[13] !== null) sf.push({ time: t, value: r[13] }); if (r[14] !== null) sfS.push({ time: t, value: r[14] });
+    if (r[15] !== null) ss.push({ time: t, value: r[15] }); if (r[16] !== null) ssS.push({ time: t, value: r[16] });
+    if (r[17] !== null) cr.push({ time: t, value: r[17] }); if (r[18] !== null) crM.push({ time: t, value: r[18] });
+  }
+  state.candleS.setData(cD); state.sUOut.setData(uO); state.sUIn.setData(uI); state.sBas.setData(ba); state.sLIn.setData(lI); state.sLOut.setData(lO);
+  state.sSm.setData(smS); state.sMtr.setData(smM);
+  const showF = smiMode !== "Smooth (55,21,21)", showS = smiMode !== "Fast (21,3,3)";
+  state.sSf.setData(showF ? sf : []); state.sSfSig.setData(showF ? sfS : []);
+  state.sSs.setData(showS ? ss : []); state.sSsSig.setData(showS ? ssS : []);
+  state.sSfSig.applyOptions({ lastValueVisible: smiMode === "Fast (21,3,3)" });
+  state.sSsSig.applyOptions({ lastValueVisible: smiMode === "Smooth (55,21,21)" });
+  state.sSs.applyOptions({ lineStyle: smiMode === "Dual (Both)" ? 2 : 0 });
+  const pri = smiMode === "Smooth (55,21,21)" ? ss : sf;
+  state.sBgP.setData(pri); state.sBgN.setData(pri);
+  state.sCrs.setData(cr); state.sCrsMa.setData(crM);
+  state.momEl.textContent = (ch && ch.mom) || "No Momentum";
+  if (ch && ch.mom === "Up Momentum") { state.momEl.style.background = "#ecfdf5"; state.momEl.style.color = "#047857"; state.momEl.style.borderColor = "#a7f3d0"; }
+  else if (ch && ch.mom === "Down Momentum") { state.momEl.style.background = "#fff1f2"; state.momEl.style.color = "#be123c"; state.momEl.style.borderColor = "#fecdd3"; }
+  else { state.momEl.style.background = "#f1f5f9"; state.momEl.style.color = "#334155"; state.momEl.style.borderColor = "#cbd5e1"; }
+  if (ch && ch.rsi21 !== null && ch.rsi21 !== undefined) {
+    const rv = Number(ch.rsi21); state.rsiEl.style.display = "block"; state.rsiEl.textContent = "RSI " + rv.toFixed(1);
+    state.rsiEl.style.color = (rv > 55 && rv <= 65) ? "#047857" : ((rv >= 35 && rv < 45) ? "#be123c" : "#0f172a");
+  } else { state.rsiEl.style.display = "none"; }
+  state.vxh.style.display = "none"; state.tp.style.display = "none";
+  state.renderLeg(b.length - 1);
+  pWin.setTimeout(state.fit, 25);
+}
 function showDeckPop(meta, ch, x, y, pinned) {
   if (!meta) return;
+  cancelHidePop();
   const tfRaw = ch && ch.tf ? String(ch.tf).trim() : "";
   const tfChip = tfRaw ? ' <span style="background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;">' + esc(tfRaw.toUpperCase() === "D" ? "1D" : (/^\d+$/.test(tfRaw) ? tfRaw + "m" : tfRaw)) + '</span>' : "";
   const tvUrl = meta.tv_url || ("https://in.tradingview.com/chart/?symbol=NSE:" + encodeURIComponent(meta.sym));
   const tvScrip = meta.tv || ("NSE:" + meta.sym);
-  const closeHtml = pinned ? '<button type="button" class="xbtn" data-act="close" aria-label="Close">✕</button>' : '';
   const footHtml = pinned
     ? '<div class="f"><span>Trigger: <b>' + esc(meta.trg) + '</b> · Stop: <b>' + esc(meta.stp) + '</b> · Target: <b>' + esc(meta.tgt) + '</b></span></div>' +
       '<div class="acts">' +
@@ -1791,40 +2030,57 @@ function showDeckPop(meta, ch, x, y, pinned) {
       '<button type="button" class="abtn" data-act="tv">📈 TradingView</button>' +
       '<button type="button" class="abtn" data-act="cp">📋 Copy</button>' +
       '</div>'
-    : '<div class="f"><span>Trigger: <b>' + esc(meta.trg) + '</b> · Stop: <b>' + esc(meta.stp) + '</b> · Target: <b>' + esc(meta.tgt) + '</b></span><span>Dbl-click: Workbench · Right-click: TV / Copy</span></div>';
+    : '<div class="f"><span>Trigger: <b>' + esc(meta.trg) + '</b> · Stop: <b>' + esc(meta.stp) + '</b> · Target: <b>' + esc(meta.tgt) + '</b></span><span>Move cursor onto chart to pan/zoom · Dbl-click: Workbench</span></div>';
   pop.classList.toggle("pinned", !!pinned);
-  pop.innerHTML =
-    '<div class="h"><span class="t">' + esc(meta.sym) + tfChip + ' · ' + esc(meta.ltp) + ' <span style="color:'+meta.pcol+'">'+esc(meta.pct)+'</span></span>' +
-    '<span class="hr"><span class="m">' + esc(meta.tag) + ' · Score ' + meta.score + '</span>' + closeHtml + '</span></div>' +
-    renderLight4Pane(ch, 540, 345, SMI_MODE) +
-    footHtml;
+  // Build shell once and reuse the 4 LightweightCharts instances cleanly!
+  let stage = pop.querySelector("#bbm-pop-stage");
+  if (!stage) {
+    pop.innerHTML = '<div class="h" id="bbm-pop-hdr"></div><div id="bbm-pop-stage"></div><div id="bbm-pop-ftr"></div>';
+    stage = pop.querySelector("#bbm-pop-stage");
+  }
+  const hdr = pop.querySelector("#bbm-pop-hdr"), ftr = pop.querySelector("#bbm-pop-ftr");
+  hdr.innerHTML = '<span class="t">' + esc(meta.sym) + tfChip + ' · ' + esc(meta.ltp) + ' <span style="color:'+meta.pcol+'">'+esc(meta.pct)+'</span></span>' +
+    '<span class="hr"><span class="m">' + esc(meta.tag) + ' · Score ' + meta.score + '</span>' +
+    '<button type="button" class="pfit" data-act="fit" title="Auto-fit scales">↺ Fit</button>' +
+    '<button type="button" class="xbtn" data-act="close" aria-label="Close">✕</button></span>';
+  ftr.innerHTML = footHtml;
   pop.style.display = "block";
+  const lwcState = ensurePopLwc(stage);
+  const sfL = (typeof SMI_FAST_LBL !== "undefined" && SMI_FAST_LBL) ? SMI_FAST_LBL : "21,3,3";
+  const ssL = (typeof SMI_SMOOTH_LBL !== "undefined" && SMI_SMOOTH_LBL) ? SMI_SMOOTH_LBL : "55,21,21";
+  const shSt = (typeof SHOW_STRUCT === "undefined" || SHOW_STRUCT);
+  const shFl = (typeof SHOW_BB_FILL !== "undefined" && SHOW_BB_FILL);
+  if (lwcState && ch && ch.bars && ch.bars.length >= 4) {
+    updatePopLwc(lwcState, ch, SMI_MODE, shSt, shFl, sfL, ssL);
+  } else {
+    stage.innerHTML = renderLight4Pane(ch, 720, 440, SMI_MODE);
+  }
+  if (pinned) centerDeckPop(); else moveDeckPop(x, y);
+  const fBtn = pop.querySelector('[data-act="fit"]');
+  if (fBtn) fBtn.onclick = (ev) => { ev.stopPropagation(); if (lwcState) lwcState.fit(); };
+  const xBtn = pop.querySelector('[data-act="close"]');
+  if (xBtn) xBtn.onclick = (ev) => { ev.stopPropagation(); pWin.__bbmOverPop = false; hideOverlays(); };
   if (pinned) {
-    centerDeckPop();
-    const xBtn = pop.querySelector('[data-act="close"]');
-    if (xBtn) xBtn.onclick = (ev) => { ev.stopPropagation(); hideOverlays(); };
     const wBtn = pop.querySelector('[data-act="wb"]');
     if (wBtn) wBtn.onclick = (ev) => { ev.stopPropagation(); openInWorkbench(meta.sym); };
     const tBtn = pop.querySelector('[data-act="tv"]');
     if (tBtn) tBtn.onclick = (ev) => { ev.stopPropagation(); hideOverlays(); pWin.open(tvUrl, "_blank", "noopener"); };
     const cBtn = pop.querySelector('[data-act="cp"]');
     if (cBtn) cBtn.onclick = (ev) => { ev.stopPropagation(); copyText(tvScrip, tvScrip); };
-  } else {
-    moveDeckPop(x, y);
   }
 }
 function centerDeckPop() {
   const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
-  const pw = pop.offsetWidth || Math.min(562, vw - 18), ph = pop.offsetHeight || 420;
-  pop.style.left = Math.max(9, Math.round((vw - pw) / 2)) + "px";
-  pop.style.top = Math.max(10, Math.round((vh - ph) / 2)) + "px";
+  const pw = pop.offsetWidth || Math.min(760, vw - 20), ph = pop.offsetHeight || 540;
+  pop.style.left = Math.max(10, Math.round((vw - pw) / 2)) + "px";
+  pop.style.top = Math.max(8, Math.round((vh - ph) / 2)) + "px";
 }
 function moveDeckPop(x, y) {
   if (pop.classList.contains("pinned")) return;
   const pt = toP(x, y), vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
-  const pw = pop.offsetWidth || 562, ph = pop.offsetHeight || 400;
-  let l = pt.x + 16; if (l + pw > vw - 10) l = Math.max(10, pt.x - pw - 16);
-  let t = pt.y - ph * 0.42; if (t + ph > vh - 10) t = vh - ph - 10; if (t < 10) t = 10;
+  const pw = pop.offsetWidth || Math.min(760, vw - 20), ph = pop.offsetHeight || 540;
+  let l = pt.x + 18; if (l + pw > vw - 10) l = Math.max(10, pt.x - pw - 18);
+  let t = pt.y - ph * 0.44; if (t + ph > vh - 10) t = vh - ph - 10; if (t < 8) t = 8;
   pop.style.left = l + "px"; pop.style.top = t + "px";
 }
 function bindHover(selector) {
@@ -1842,16 +2098,14 @@ function bindHover(selector) {
   document.querySelectorAll(selector).forEach(el => {
     const sym = el.getAttribute("data-sym") || (el.closest("[data-sym]") ? el.closest("[data-sym]").getAttribute("data-sym") : "");
     if (!sym) return;
-    // Desktop mouse hover
+    // Desktop mouse hover — stays open when cursor moves onto the popup chart!
     el.addEventListener("mouseenter", e => {
       if (isTouchDevice() || ctx.style.display === "block" || pop.classList.contains("pinned")) return;
+      cancelHidePop();
       showDeckPop(META[sym], CHARTS[sym], e.clientX, e.clientY, false);
     });
-    el.addEventListener("mousemove", e => {
-      if (!isTouchDevice() && pop.style.display === "block" && !pop.classList.contains("pinned")) moveDeckPop(e.clientX, e.clientY);
-    });
     el.addEventListener("mouseleave", () => {
-      if (!pop.classList.contains("pinned")) pop.style.display = "none";
+      if (!pop.classList.contains("pinned")) scheduleHidePop(220);
     });
     // Single-click blocked from opening Workbench / TradingView; double-click opens Workbench!
     el.addEventListener("click", e => {
@@ -1951,7 +2205,7 @@ def _build_charts_and_meta(df: pd.DataFrame, candle_map: Dict[str, pd.DataFrame]
                 bb_len=cfg["bb_len"], bb_ma_type=cfg["bb_ma_type"],
                 bb_outer_mult=cfg["bb_outer_mult"], bb_inner_mult=cfg["bb_inner_mult"],
                 smi_fast=cfg.get("smi_fast", SMI_FAST), smi_smooth=cfg.get("smi_smooth", SMI_SMOOTH),
-                max_bars=56,
+                max_bars=84,
             )
             if pl:
                 charts[sym] = pl
@@ -1988,9 +2242,14 @@ def _get_shared_charts_and_meta(df: pd.DataFrame, candle_map: Dict[str, pd.DataF
 
 
 def _push_parent_chart_store(meta_json: str, charts_json: str) -> None:
-    """Publish CHARTS & META once into window.parent memory so all 4 tab iframes stay tiny (~15 KB vs ~1.5 MB each!)."""
+    """Publish CHARTS, META & TradingView LightweightCharts ONCE into window.parent memory (tiny ~15 KB tab iframes!)."""
+    lwc_js = _load_lwc_js()
+    lwc_boot = (
+        f'<script>{lwc_js}</script>'
+        f'<script>try{{const pw=window.parent&&window.parent!==window?window.parent:window;if(window.LightweightCharts&&!pw.LightweightCharts)pw.LightweightCharts=window.LightweightCharts;}}catch(e){{}}</script>'
+    ) if lwc_js else ""
     components.html(
-        f'<script>'
+        f'{lwc_boot}<script>'
         f'const pw=(()=>{{try{{if(window.parent&&window.parent!==window&&window.parent.document)return window.parent;}}catch(e){{}}return window;}})();'
         f'pw.__bbmMeta={meta_json};pw.__bbmCharts={charts_json};'
         f'</script>',
@@ -2815,11 +3074,19 @@ def main() -> None:
             _coil_html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;}}
 body{{margin:0;background:transparent;color:#0f172a;}}
+.coil-wrap{{position:relative;overflow:hidden;border-radius:12px;}}
+.coil-ctl{{position:absolute;top:8px;right:12px;z-index:10;display:flex;align-items:center;gap:5px;}}
+.coil-z{{background:rgba(255,255,255,0.92);border:1px solid #cbd5e1;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:800;color:#475569;font-variant-numeric:tabular-nums;pointer-events:none;}}
+.coil-btn{{background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:800;color:#334155;cursor:pointer;}}
+.coil-btn:hover{{background:#f0f9ff;color:#0284c7;border-color:#7dd3fc;}}
 .cnode{{cursor:pointer;outline:none;}}
-.cnode:hover circle{{stroke:#0f172a;stroke-width:2.3;fill-opacity:1;}}
-.cnode:hover text{{fill:#0284c7;font-size:9.5px;}}
-svg{{user-select:none;-webkit-user-select:none;touch-action:manipulation;}}
-</style></head><body>{_coil_svg}
+.cnode:hover circle{{stroke:#0f172a;stroke-width:2.2;fill-opacity:1;}}
+.cnode:hover text{{fill:#0284c7;font-weight:900;}}
+svg{{user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;}}
+svg.panning{{cursor:grabbing;}}
+</style></head><body><div class="coil-wrap">
+<div class="coil-ctl"><span class="coil-z" id="cz">1.0×</span><button type="button" class="coil-btn" id="creset" title="Reset zoom & pan">↺ Reset</button></div>
+{_coil_svg}</div>
 <script>
 const SMI_MODE = {json.dumps(smi_mode)};
 const SMI_FAST_LBL = {json.dumps(sf_lbl)};
@@ -2830,6 +3097,70 @@ const SHOW_BB_FILL = {json.dumps(bool(cfg.get('show_bb_fill_hover', False)) if c
 const META = pWin.__bbmMeta || {{}};
 const CHARTS = pWin.__bbmCharts || {{}};
 bindHover(".cnode");
+// Smooth cursor-centered scroll-wheel zoom + click-drag pan + dynamic declutter!
+(function() {{
+  const svg = document.querySelector(".coil-wrap svg");
+  const cz = document.getElementById("cz");
+  const rst = document.getElementById("creset");
+  if (!svg) return;
+  const W0 = 980, H0 = 325;
+  let vx = 0, vy = 0, vw = W0, vh = H0;
+  const nodes = Array.from(svg.querySelectorAll(".cnode")).map(g => {{
+    const c = g.querySelector("circle"), t = g.querySelector("text");
+    return {{ c, t, r0: c ? parseFloat(c.getAttribute("r")) : 5, fs0: t ? parseFloat(t.getAttribute("font-size")) : 8.7, sw0: t ? parseFloat(t.getAttribute("stroke-width")) : 2.6 }};
+  }});
+  const applyVB = () => {{
+    const s = W0 / vw;
+    if (vw >= W0 - 0.5) {{ vx = 0; vy = 0; vw = W0; vh = H0; }}
+    else {{
+      vx = Math.max(-20, Math.min(W0 - vw + 20, vx));
+      vy = Math.max(-20, Math.min(H0 - vh + 20, vy));
+    }}
+    svg.setAttribute("viewBox", vx.toFixed(2) + " " + vy.toFixed(2) + " " + vw.toFixed(2) + " " + vh.toFixed(2));
+    if (cz) cz.textContent = (W0 / vw).toFixed(1) + "×";
+    // Keep dots & labels crisp and pull dense clusters apart as you zoom in!
+    const rScale = Math.pow(s, 0.52);
+    const tScale = Math.pow(s, 0.62);
+    for (const nd of nodes) {{
+      if (nd.c) nd.c.setAttribute("r", (nd.r0 / rScale).toFixed(2));
+      if (nd.t) {{
+        nd.t.setAttribute("font-size", (nd.fs0 / tScale).toFixed(2));
+        nd.t.setAttribute("stroke-width", (nd.sw0 / tScale).toFixed(2));
+      }}
+    }}
+  }};
+  svg.addEventListener("wheel", e => {{
+    e.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / rect.width;
+    const ry = (e.clientY - rect.top) / rect.height;
+    const factor = e.deltaY < 0 ? 0.80 : 1.25;
+    const nvw = Math.max(W0 / 8, Math.min(W0, vw * factor));
+    const nvh = nvw * (H0 / W0);
+    vx += (vw - nvw) * rx;
+    vy += (vh - nvh) * ry;
+    vw = nvw; vh = nvh;
+    applyVB();
+  }}, {{ passive: false }});
+  let dragging = false, sx = 0, sy = 0, svx = 0, svy = 0;
+  svg.addEventListener("mousedown", e => {{
+    if (e.button !== 0 || vw >= W0 - 0.5) return;
+    if (e.target && e.target.closest && e.target.closest(".cnode")) return;
+    dragging = true; sx = e.clientX; sy = e.clientY; svx = vx; svy = vy;
+    svg.classList.add("panning");
+  }});
+  window.addEventListener("mousemove", e => {{
+    if (!dragging) return;
+    const rect = svg.getBoundingClientRect();
+    vx = svx - (e.clientX - sx) * (vw / rect.width);
+    vy = svy - (e.clientY - sy) * (vh / rect.height);
+    applyVB();
+  }});
+  window.addEventListener("mouseup", () => {{ if (dragging) {{ dragging = false; svg.classList.remove("panning"); }} }});
+  const reset = () => {{ vx = 0; vy = 0; vw = W0; vh = H0; applyVB(); }};
+  if (rst) rst.onclick = reset;
+  svg.addEventListener("dblclick", e => {{ if (!(e.target && e.target.closest && e.target.closest(".cnode"))) reset(); }});
+}})();
 </script></body></html>"""
             components.html(_coil_html, height=405, scrolling=False)
             st.markdown("#### 🎯 Trigger Watchlist — Tightest `MSH ↔ MSL` Boxes & Coils")
