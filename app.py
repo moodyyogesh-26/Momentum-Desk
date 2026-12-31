@@ -1443,18 +1443,45 @@ if (!toast) { toast = pDoc.createElement("div"); toast.id = "bbm-dk-toast"; pDoc
 if (!pWin.__bbmDkGlobal) {
   pWin.__bbmDkGlobal = true;
   pDoc.addEventListener("scroll", (e) => {
-    if (pop.classList.contains("pinned") && pop.contains(e.target)) return;
-    pop.style.display = "none"; pop.classList.remove("pinned"); ctx.style.display = "none";
+    const _p = pDoc.getElementById("bbm-dk-pop"), _c = pDoc.getElementById("bbm-dk-ctx");
+    if (_c) _c.style.display = "none";
+    if (!_p) return;
+    if (pWin.__bbmOverPop || pWin.__bbmResizing || pWin.__bbmInteracting || _p.contains(e.target)) return;
+    if (_p.classList.contains("pinned")) return;
+    _p.style.display = "none";
   }, true);
   pDoc.addEventListener("mousedown", (e) => {
-    if (!ctx.contains(e.target)) ctx.style.display = "none";
-    if (pop.classList.contains("pinned") && !pop.contains(e.target)) { pop.style.display = "none"; pop.classList.remove("pinned"); }
+    const _p = pDoc.getElementById("bbm-dk-pop"), _c = pDoc.getElementById("bbm-dk-ctx");
+    if (_c && !_c.contains(e.target)) _c.style.display = "none";
+    if (_p && _p.classList.contains("pinned") && !_p.contains(e.target)) { _p.style.display = "none"; _p.classList.remove("pinned"); }
+  }, true);
+  pDoc.addEventListener("pointerup", () => {
+    if (pWin.__bbmInteracting) {
+      pWin.__bbmInteracting = false;
+      const _p = pDoc.getElementById("bbm-dk-pop");
+      if (_p && !pWin.__bbmOverPop && !pWin.__bbmOverTrigger && !pWin.__bbmResizing && !_p.classList.contains("pinned")) {
+        pWin.clearTimeout(pWin.__bbmPopHideT);
+        pWin.__bbmPopHideT = pWin.setTimeout(() => {
+          if (!pWin.__bbmOverPop && !pWin.__bbmOverTrigger && !pWin.__bbmResizing && !pWin.__bbmInteracting && !_p.classList.contains("pinned")) {
+            _p.style.display = "none";
+          }
+        }, 300);
+      }
+    }
   }, true);
   pDoc.addEventListener("touchstart", (e) => {
-    if (!ctx.contains(e.target)) ctx.style.display = "none";
-    if (pop.classList.contains("pinned") && !pop.contains(e.target)) { pop.style.display = "none"; pop.classList.remove("pinned"); }
+    const _p = pDoc.getElementById("bbm-dk-pop"), _c = pDoc.getElementById("bbm-dk-ctx");
+    if (_c && !_c.contains(e.target)) _c.style.display = "none";
+    if (_p && _p.classList.contains("pinned") && !_p.contains(e.target)) { _p.style.display = "none"; _p.classList.remove("pinned"); }
   }, { capture: true, passive: true });
-  pDoc.addEventListener("keydown", (e) => { if (e.key === "Escape") { pop.style.display = "none"; pop.classList.remove("pinned"); ctx.style.display = "none"; } }, true);
+  pDoc.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const _p = pDoc.getElementById("bbm-dk-pop"), _c = pDoc.getElementById("bbm-dk-ctx");
+      pWin.__bbmOverPop = false; pWin.__bbmOverTrigger = false; pWin.__bbmInteracting = false; pWin.__bbmResizing = false;
+      if (_p) { _p.style.display = "none"; _p.classList.remove("pinned"); }
+      if (_c) _c.style.display = "none";
+    }
+  }, true);
 }
 function hideOverlays() { pop.style.display = "none"; pop.classList.remove("pinned"); ctx.style.display = "none"; }
 function showToast(msg) {
@@ -1805,19 +1832,31 @@ function renderLight4Pane(ch, W, H, smiMode) {
   out.push('</svg>');
   return out.join("");
 }
-function cancelHidePop() { clearTimeout(pWin.__bbmPopHideT); pWin.__bbmPopHideT = null; }
+function cancelHidePop() {
+  if (pWin.__bbmPopHideT) { pWin.clearTimeout(pWin.__bbmPopHideT); pWin.__bbmPopHideT = null; }
+}
 function scheduleHidePop(ms) {
   if (pop.classList.contains("pinned")) return;
+  if (pWin.__bbmResizing || pWin.__bbmInteracting) return;
   cancelHidePop();
   pWin.__bbmPopHideT = pWin.setTimeout(() => {
-    if (!pop.classList.contains("pinned") && !pWin.__bbmOverPop) pop.style.display = "none";
-  }, ms || 220);
+    if (!pop.classList.contains("pinned") && !pWin.__bbmOverPop && !pWin.__bbmOverTrigger && !pWin.__bbmResizing && !pWin.__bbmInteracting) {
+      pop.style.display = "none";
+    }
+  }, ms || 420);
 }
 if (!pWin.__bbmPopBind) {
   pWin.__bbmPopBind = true;
   pWin.__bbmOverPop = false;
+  pWin.__bbmOverTrigger = false;
+  pWin.__bbmInteracting = false;
   pop.addEventListener("pointerenter", () => { pWin.__bbmOverPop = true; cancelHidePop(); });
-  pop.addEventListener("pointerleave", () => { if (!pWin.__bbmResizing) { pWin.__bbmOverPop = false; scheduleHidePop(160); } });
+  pop.addEventListener("pointermove", () => { pWin.__bbmOverPop = true; cancelHidePop(); });
+  pop.addEventListener("pointerdown", () => { pWin.__bbmOverPop = true; pWin.__bbmInteracting = true; cancelHidePop(); });
+  pop.addEventListener("pointerleave", () => {
+    pWin.__bbmOverPop = false;
+    if (!pWin.__bbmResizing && !pWin.__bbmInteracting) scheduleHidePop(300);
+  });
 }
 function loadSavedPopSize() {
   if (pWin.__bbmPopSize && pWin.__bbmPopSize.w && pWin.__bbmPopSize.h) return pWin.__bbmPopSize;
@@ -2173,7 +2212,7 @@ function moveDeckPop(x, y) {
   if (pop.classList.contains("pinned")) return;
   const pt = toP(x, y), vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
   const pw = pop.offsetWidth || Math.min(760, vw - 20), ph = pop.offsetHeight || 540;
-  let l = pt.x + 18; if (l + pw > vw - 10) l = Math.max(10, pt.x - pw - 18);
+  let l = pt.x + 8; if (l + pw > vw - 10) l = Math.max(10, pt.x - pw - 8);
   let t = pt.y - ph * 0.44; if (t + ph > vh - 10) t = vh - ph - 10; if (t < 8) t = 8;
   pop.style.left = l + "px"; pop.style.top = t + "px";
 }
@@ -2192,14 +2231,16 @@ function bindHover(selector) {
   document.querySelectorAll(selector).forEach(el => {
     const sym = el.getAttribute("data-sym") || (el.closest("[data-sym]") ? el.closest("[data-sym]").getAttribute("data-sym") : "");
     if (!sym) return;
-    // Desktop mouse hover — stays open when cursor moves onto the popup chart!
+    // Desktop mouse hover — rock-solid stay-open when cursor moves onto or drags inside the popup chart!
     el.addEventListener("mouseenter", e => {
-      if (isTouchDevice() || ctx.style.display === "block" || pop.classList.contains("pinned")) return;
+      if (isTouchDevice() || ctx.style.display === "block" || pop.classList.contains("pinned") || pWin.__bbmResizing || pWin.__bbmInteracting) return;
+      pWin.__bbmOverTrigger = true;
       cancelHidePop();
       showDeckPop(META[sym], CHARTS[sym], e.clientX, e.clientY, false);
     });
     el.addEventListener("mouseleave", () => {
-      if (!pop.classList.contains("pinned")) scheduleHidePop(220);
+      pWin.__bbmOverTrigger = false;
+      if (!pop.classList.contains("pinned")) scheduleHidePop(420);
     });
     // Single-click blocked from opening Workbench / TradingView; double-click opens Workbench!
     el.addEventListener("click", e => {
