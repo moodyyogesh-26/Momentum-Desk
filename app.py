@@ -938,17 +938,15 @@ function showCtxMenu(meta, x, y) {
     '<button class="ci" data-act="wb">🔬 Open in Chart Workbench</button>' +
     '<button class="ci" data-act="tv">📈 Open in TradingView</button>' +
     '<div class="sep"></div>' +
-    '<button class="ci" data-act="cp_sym">📋 Copy Symbol (' + esc(meta.sym) + ')</button>' +
     '<button class="ci" data-act="cp_tv">📋 Copy ' + esc(tvScrip) + '</button>';
   ctx.style.display = "block";
   const pt = toP(x, y), vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
-  const cw = ctx.offsetWidth || 226, ch = ctx.offsetHeight || 168;
+  const cw = ctx.offsetWidth || 226, ch = ctx.offsetHeight || 138;
   let l = pt.x + 2; if (l + cw > vw - 8) l = Math.max(8, vw - cw - 8);
   let t = pt.y + 2; if (t + ch > vh - 8) t = Math.max(8, vh - ch - 8);
   ctx.style.left = l + "px"; ctx.style.top = t + "px";
   ctx.querySelector('[data-act="wb"]').onclick = () => openInWorkbench(meta.sym);
   ctx.querySelector('[data-act="tv"]').onclick = () => { hideOverlays(); pWin.open(tvUrl, "_blank", "noopener"); };
-  ctx.querySelector('[data-act="cp_sym"]').onclick = () => { hideOverlays(); copyText(meta.sym, meta.sym); };
   ctx.querySelector('[data-act="cp_tv"]').onclick = () => { hideOverlays(); copyText(tvScrip, tvScrip); };
 }
 function toP(x, y) {
@@ -2204,15 +2202,28 @@ bindHover("tr.mrow td.sym");
             row = df_raw[df_raw["Symbol"] == pick].iloc[0].to_dict()
             wb_tv_scrip = str(row.get("Tradingview Scrip", f"NSE:{pick},")).rstrip(",")
             wb_tv_url = f"https://in.tradingview.com/chart/?symbol={wb_tv_scrip}&interval={scan_tf}"
-            wp2.markdown(
-                f'<div style="padding-top:16px;font-size:0.84rem;color:#475569;">'
-                f'<a href="{wb_tv_url}" target="_blank" rel="noopener" title="Open {html_lib.escape(pick)} in TradingView" '
-                f'style="color:#0f172a;text-decoration:none;font-weight:900;border-bottom:1.5px dashed #94a3b8;cursor:pointer;">{html_lib.escape(pick)}</a> · '
-                f'<span style="color:#0284c7;font-weight:800;">{row["Tag"]}</span> · '
-                f'BB Momentum: <b style="color:#0f172a;">{row["BBM"]}</b> · Confluence: <b style="color:#0f172a;">{row["Confluence"]}</b> · '
-                f'Stoch MI: <b style="color:#0f172a;">{smi_disp}</b></div>',
-                unsafe_allow_html=True,
-            )
+            with wp2:
+                _wb_hdr_html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;}}
+body{{margin:0;padding:18px 2px 0;background:transparent;font-size:13.4px;color:#475569;user-select:none;}}
+.sym{{color:#0f172a;text-decoration:none;font-weight:900;border-bottom:1.5px dashed #94a3b8;cursor:pointer;}}
+.sym:hover{{color:#0284c7;border-bottom-color:#0284c7;}}
+</style></head><body><div>
+<a id="wb-sym" class="sym" href="{wb_tv_url}" title="Double-click to open {html_lib.escape(pick)} in TradingView">{html_lib.escape(pick)}</a> ·
+<span style="color:#0284c7;font-weight:800;">{html_lib.escape(str(row["Tag"]))}</span> ·
+BB Momentum: <b style="color:#0f172a;">{html_lib.escape(str(row["BBM"]))}</b> ·
+Confluence: <b style="color:#0f172a;">{html_lib.escape(str(row["Confluence"]))}</b> ·
+Stoch MI: <b style="color:#0f172a;">{html_lib.escape(str(smi_disp))}</b>
+</div><script>
+const URL_TV = {json.dumps(wb_tv_url)};
+const el = document.getElementById("wb-sym");
+const openTV = () => {{ const w = (() => {{ try {{ return window.parent || window; }} catch (e) {{ return window; }} }})(); w.open(URL_TV, "_blank", "noopener"); }};
+el.addEventListener("click", e => {{ e.preventDefault(); }});
+el.addEventListener("dblclick", e => {{ e.preventDefault(); openTV(); }});
+let lt = 0;
+el.addEventListener("touchend", e => {{ const n = Date.now(); if (n - lt < 380) {{ e.preventDefault(); openTV(); lt = 0; }} else {{ lt = n; }} }});
+</script></body></html>"""
+                components.html(_wb_hdr_html, height=44, scrolling=False)
 
             wc, wbp = st.columns([2.95, 1.05], gap="medium")
             with wc:
@@ -2237,12 +2248,27 @@ bindHover("tr.mrow td.sym");
                         _wb_cache.clear()
                     _wb_cache[_wb_key] = payload
                 _wb_svg = _build_4pane_svg(payload, smi_mode=smi_mode, width=920, height=580, show_struct=cfg["show_struct_hover"], show_bb_fill=cfg["show_bb_fill_hover"], smi_fast=smi_fast, smi_smooth=smi_smooth)
-                st.markdown(
-                    f'<a href="{wb_tv_url}" target="_blank" rel="noopener" title="Open {html_lib.escape(pick)} in TradingView" style="display:block;text-decoration:none;cursor:pointer;">{_wb_svg}</a>'
-                    f'<div style="text-align:right;font-size:0.74rem;color:#64748b;margin-top:5px;">'
-                    f'<a href="{wb_tv_url}" target="_blank" rel="noopener" style="color:#64748b;text-decoration:none;">Click chart or name to open <b style="color:#0284c7;">{html_lib.escape(pick)}</b> in TradingView ↗</a></div>',
-                    unsafe_allow_html=True,
-                )
+                _wb_chart_html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;}}
+body{{margin:0;padding:0;background:transparent;}}
+.wb-wrap{{cursor:pointer;user-select:none;-webkit-user-select:none;}}
+.note{{text-align:right;font-size:11.6px;color:#64748b;margin-top:6px;padding-right:2px;cursor:pointer;}}
+.note b{{color:#0284c7;}}
+</style></head><body>
+<div id="wb-chart" class="wb-wrap" title="Double-click to open {html_lib.escape(pick)} in TradingView">{_wb_svg}</div>
+<div id="wb-note" class="note" title="Double-click to open {html_lib.escape(pick)} in TradingView">Double-click chart or name to open <b>{html_lib.escape(pick)}</b> in TradingView ↗</div>
+<script>
+const URL_TV = {json.dumps(wb_tv_url)};
+const openTV = () => {{ const w = (() => {{ try {{ return window.parent || window; }} catch (e) {{ return window; }} }})(); w.open(URL_TV, "_blank", "noopener"); }};
+["wb-chart", "wb-note"].forEach(id => {{
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("dblclick", e => {{ e.preventDefault(); openTV(); }});
+  let lt = 0;
+  el.addEventListener("touchend", e => {{ const n = Date.now(); if (n - lt < 380) {{ e.preventDefault(); openTV(); lt = 0; }} else {{ lt = n; }} }});
+}});
+</script></body></html>"""
+                components.html(_wb_chart_html, height=620, scrolling=False)
 
             with wbp:
                 _f = lambda x: f"{float(x):,.2f}" if (x is not None and pd.notna(x)) else "—"
