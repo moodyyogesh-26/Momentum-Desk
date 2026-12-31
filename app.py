@@ -2056,9 +2056,13 @@ bindHover("tr.mrow");
             wp1, wp2 = st.columns([1.4, 3.6], vertical_alignment="center")
             pick = wp1.selectbox("Select Instrument", syms, index=default_i, key="dk_wb_sym")
             row = df_raw[df_raw["Symbol"] == pick].iloc[0].to_dict()
+            wb_tv_scrip = str(row.get("Tradingview Scrip", f"NSE:{pick},")).rstrip(",")
+            wb_tv_url = f"https://in.tradingview.com/chart/?symbol={wb_tv_scrip}&interval={scan_tf}"
             wp2.markdown(
                 f'<div style="padding-top:16px;font-size:0.84rem;color:#475569;">'
-                f'<b style="color:#0f172a;">{html_lib.escape(pick)}</b> · <span style="color:#0284c7;font-weight:800;">{row["Tag"]}</span> · '
+                f'<a href="{wb_tv_url}" target="_blank" rel="noopener" title="Open {html_lib.escape(pick)} in TradingView" '
+                f'style="color:#0f172a;text-decoration:none;font-weight:900;border-bottom:1.5px dashed #94a3b8;cursor:pointer;">{html_lib.escape(pick)}</a> · '
+                f'<span style="color:#0284c7;font-weight:800;">{row["Tag"]}</span> · '
                 f'BB Momentum: <b style="color:#0f172a;">{row["BBM"]}</b> · Confluence: <b style="color:#0f172a;">{row["Confluence"]}</b> · '
                 f'Stoch MI: <b style="color:#0f172a;">{smi_disp}</b></div>',
                 unsafe_allow_html=True,
@@ -2086,7 +2090,13 @@ bindHover("tr.mrow");
                     if len(_wb_cache) > 80:
                         _wb_cache.clear()
                     _wb_cache[_wb_key] = payload
-                st.markdown(_build_4pane_svg(payload, smi_mode=smi_mode, width=920, height=580, show_struct=cfg["show_struct_hover"], show_bb_fill=cfg["show_bb_fill_hover"], smi_fast=smi_fast, smi_smooth=smi_smooth), unsafe_allow_html=True)
+                _wb_svg = _build_4pane_svg(payload, smi_mode=smi_mode, width=920, height=580, show_struct=cfg["show_struct_hover"], show_bb_fill=cfg["show_bb_fill_hover"], smi_fast=smi_fast, smi_smooth=smi_smooth)
+                st.markdown(
+                    f'<a href="{wb_tv_url}" target="_blank" rel="noopener" title="Open {html_lib.escape(pick)} in TradingView" style="display:block;text-decoration:none;cursor:pointer;">{_wb_svg}</a>'
+                    f'<div style="text-align:right;font-size:0.74rem;color:#64748b;margin-top:5px;">'
+                    f'<a href="{wb_tv_url}" target="_blank" rel="noopener" style="color:#64748b;text-decoration:none;">Click chart or name to open <b style="color:#0284c7;">{html_lib.escape(pick)}</b> in TradingView ↗</a></div>',
+                    unsafe_allow_html=True,
+                )
 
             with wbp:
                 _f = lambda x: f"{float(x):,.2f}" if (x is not None and pd.notna(x)) else "—"
