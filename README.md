@@ -1,4 +1,4 @@
-# Momentum Desk
+# MomentumDesk
 
 A fast, light-mode multi-asset **BB Momentum (BBM) + MSH/MSL Structure + Strength Meter (SM) + Dual Stoch MI + CRS (NIFTY, 50)** scanner and trading terminal for **all NSE F&O derivative stocks (Spot & ATM Options)** and **NSE CM**.
 

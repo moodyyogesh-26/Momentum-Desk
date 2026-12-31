@@ -1,4 +1,4 @@
-"""BBM Command Deck — Dual-BB + MSH/MSL Structure + Strength Meter + Dual Stoch MI + CRS Engine.
+"""MomentumDesk — Dual-BB + MSH/MSL Structure + Strength Meter + Dual Stoch MI + CRS Engine.
 
 Exact Python/NumPy port of the user's core Pine Script indicators:
   1. 2× Bollinger Bands (BB Momentum v5):

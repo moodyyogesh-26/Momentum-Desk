@@ -1,4 +1,4 @@
-"""BBM Command Deck — Comprehensive Illustrated Visual Guide & Glossary.
+"""MomentumDesk — Comprehensive Illustrated Visual Guide & Glossary.
 
 Pure Light-theme HTML + crisp inline SVG diagrams (zero external dependencies):
   1. Quick-Start 4-Step Workflow Diagram
@@ -222,7 +222,7 @@ code { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 5px; border-
 
   <!-- HERO -->
   <div class="hero">
-    <h1>📘 BBM <span>COMMAND DECK</span> — BB Momentum Illustrated Manual</h1>
+    <h1>📘 Momentum<span>Desk</span> — BB Momentum Illustrated Manual</h1>
     <p><b>BBM = BB Momentum.</b> Everything you need to master this scanner: how the 2 Bollinger Bands, MSH/MSL structure, Strength Meter (SM), Dual Stoch MI, and CRS (NIFTY, 50) work together on live NSE F&amp;O Spot &amp; Options.</p>
     <div class="chips">
       <span class="chip">BB Momentum (BBM ±2.5σ / ±0.7σ)</span>
@@ -254,7 +254,7 @@ code { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 5px; border-
 
   <!-- SECTION 1: QUICK START -->
   <div class="sec" id="s-start">
-    <div class="sec-h"><h2><span class="num">1</span> How to Use BBM Command Deck (4-Step Workflow)</h2><span class="sec-tag">Start Here</span></div>
+    <div class="sec-h"><h2><span class="num">1</span> How to Use MomentumDesk (4-Step Workflow)</h2><span class="sec-tag">Start Here</span></div>
     <p class="lead">The entire terminal runs from a single slim top bar — open the left sidebar (<code>»</code>) only once in the morning to connect your broker &amp; fetch Bhavcopy.</p>
     <div class="diag">
       <svg viewBox="0 0 920 155">
@@ -312,7 +312,7 @@ code { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 5px; border-
   <!-- SECTION 2: 2 BOLLINGER BANDS -->
   <div class="sec" id="s-2bb">
     <div class="sec-h"><h2><span class="num">2</span> BB Momentum (BBM) — Core Volatility Envelope</h2><span class="sec-tag">Indicator 1 of 5</span></div>
-    <p class="lead">Standard Bollinger Bands only use one pair of lines. BBM Filter uses <b>TWO nested bands</b> around <code>Basis = SMA(21)</code> using TradingView's exact population standard deviation (<code>ddof=0</code>) — separating <b>chop</b>, <b>clean momentum</b>, and <b>overextended climax</b> automatically.</p>
+    <p class="lead">Standard Bollinger Bands only use one pair of lines. MomentumDesk uses <b>two nested bands</b> around <code>Basis = SMA(21)</code> using TradingView's exact population standard deviation (<code>ddof=0</code>) — separating <b>chop</b>, <b>clean momentum</b>, and <b>overextended climax</b> automatically.</p>
     <div class="diag">
       <svg viewBox="0 0 965 265">
         <!-- Outer shaded zones -->
@@ -376,7 +376,7 @@ code { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 5px; border-
   <!-- SECTION 3: MSH / MSL MARKET STRUCTURE -->
   <div class="sec" id="s-struct">
     <div class="sec-h"><h2><span class="num">3</span> MSH / MSL Market Structure, BOS &amp; Coil Box</h2><span class="sec-tag">Indicator 2 of 5</span></div>
-    <p class="lead">Price action gives context to the bands. BBM Deck tracks <b>strict (2,2)</b> and <b>relaxed (1,1)</b> pivots confirmed by a candle break, deletes levels once negated (<b>BOS</b>), and measures the live range between active floor (<code>MSL</code>) and ceiling (<code>MSH</code>).</p>
+    <p class="lead">Price action gives context to the bands. MomentumDesk tracks <b>strict (2,2)</b> and <b>relaxed (1,1)</b> pivots confirmed by a candle break, deletes levels once negated (<b>BOS</b>), and measures the live range between active floor (<code>MSL</code>) and ceiling (<code>MSH</code>).</p>
     <div class="diag">
       <svg viewBox="0 0 920 250">
         <!-- Background coil box -->

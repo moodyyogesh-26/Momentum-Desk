@@ -1,6 +1,6 @@
-"""BBM Command Deck — Institutional Dual-BB × MSH/MSL × Dual-SMI × CRS Terminal.
+"""MomentumDesk — Light-Mode Dual-BB × MSH/MSL × Dual-SMI × CRS Terminal.
 
-Completely original dark-obsidian trading-desk architecture designed around:
+Original trading-desk architecture designed around:
   - BB Momentum (Outer ±2.5σ / Inner ±0.7σ + Basis MA)
   - MSH / MSL Market Structure (Coil Box Tightness, BOS, Trigger/Stop/Target R:R)
   - Strength Meter (SM) + RSI(21) sweet spot
@@ -1464,7 +1464,7 @@ def _scan_fo(df_fo, cfg, prov, tok, ws, df_bench, live=False) -> pd.DataFrame:
 # =====================================================================
 def _render_sidebar(prov: str, tok: str, creds: Dict[str, Any]) -> Dict[str, Any]:
     with st.sidebar:
-        st.markdown("### ⚡ BBM Settings & API")
+        st.markdown("### ⚡ MomentumDesk Settings & API")
         p_sel = st.selectbox("Broker", ["Upstox", "Definedge", "AliceBlue"], index=["Upstox", "Definedge", "AliceBlue"].index(prov), key="dk_prov")
         if p_sel != prov:
             st.session_state["api_provider"] = p_sel
