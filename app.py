@@ -274,10 +274,10 @@ def _inject_obsidian_css() -> None:
         box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
     .dk-bp-title {
-        font-size: 0.72rem; font-weight: 900; text-transform: uppercase;
-        letter-spacing: 0.05em; color: #0284c7; margin-bottom: 8px;
+        font-size: 0.67rem; font-weight: 900; text-transform: uppercase;
+        letter-spacing: 0.03em; color: #0284c7; margin-bottom: 8px;
         border-bottom: 1px solid #e2e8f0; padding-bottom: 5px;
-        white-space: nowrap;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .dk-bp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .dk-bp-cell {
@@ -528,37 +528,516 @@ def _build_coil_scatter_svg(df: pd.DataFrame) -> str:
     return "".join(out)
 
 
-def _build_4pane_svg(
-    ch: Optional[Dict[str, Any]],
+@st.cache_data(show_spinner=False)
+def _load_lwc_js() -> str:
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "lightweight-charts.standalone.production.js")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            return f.read()
+    return ""
+
+
+def _build_wb_lwc_html(
+    sym: str,
+    payload: Optional[Dict[str, Any]],
+    tv_url: str,
     smi_mode: str = "Fast (21,3,3)",
-    width: int = 920,
-    height: int = 560,
     show_struct: bool = True,
     show_bb_fill: bool = False,
     smi_fast: Tuple[int, int, int] = SMI_FAST,
     smi_smooth: Tuple[int, int, int] = SMI_SMOOTH,
 ) -> str:
-    """Crisp Daylight Light 4-Pane Chart (BB Momentum + MSH/MSL, SM + RSI21, Dual Stoch MI, CRS)."""
+    """Real Interactive 4-Pane TradingView Lightweight Charts (draggable price & time scales, pan, zoom, crosshair)."""
+    lwc_js = _load_lwc_js()
+    if not lwc_js or not payload or not payload.get("bars"):
+        return _build_4pane_svg(payload, smi_mode=smi_mode, width=920, height=580, show_struct=show_struct, show_bb_fill=show_bb_fill, smi_fast=smi_fast, smi_smooth=smi_smooth)
+    sf_lbl = f"{int(smi_fast[0])},{int(smi_fast[1])},{int(smi_fast[2])}"
+    ss_lbl = f"{int(smi_smooth[0])},{int(smi_smooth[1])},{int(smi_smooth[2])}"
+    data_json = json.dumps(payload, separators=(",", ":"))
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;}}
+body{{margin:0;padding:0 0 4px;background:transparent;color:#0f172a;}}
+.tv-shell{{position:relative;background:#fff;border:1px solid #d5dce6;border-radius:10px;overflow:hidden;box-shadow:0 3px 12px rgba(15,23,42,0.05);}}
+#tv-vxhair{{position:absolute;top:0;bottom:25px;width:0;border-left:1px dashed #64748b;z-index:12;pointer-events:none;display:none;}}
+#tv-time-pill{{position:absolute;bottom:2px;transform:translateX(-50%);background:#0f172a;color:#ffffff;font-size:10.2px;font-weight:700;padding:2.5px 8px;border-radius:3px;white-space:nowrap;z-index:14;pointer-events:none;display:none;font-variant-numeric:tabular-nums;}}
+.pane{{position:relative;width:100%;border-bottom:1px solid #e2e8f0;}}
+.pane.last{{border-bottom:none;}}
+.leg{{position:absolute;top:5px;left:8px;z-index:10;pointer-events:none;background:rgba(255,255,255,0.88);backdrop-filter:blur(2px);padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:700;color:#475569;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;}}
+.tf-chip{{background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;}}
+.mom-chip{{position:absolute;top:5px;right:78px;z-index:10;display:flex;align-items:center;gap:5px;}}
+.mom-b{{padding:2px 8px;border-radius:5px;font-size:10px;font-weight:800;border:1px solid transparent;pointer-events:none;}}
+.fit-btn{{border:1px solid #cbd5e1;background:#ffffff;color:#334155;border-radius:5px;padding:2px 7px;font-size:10px;font-weight:800;cursor:pointer;line-height:1.3;}}
+.fit-btn:hover{{background:#f0f9ff;color:#0284c7;border-color:#7dd3fc;}}
+.rsi-pill{{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;pointer-events:none;background:rgba(255,255,255,0.92);border:1px solid #cbd5e1;border-radius:6px;padding:3px 9px;font-size:10px;font-weight:900;}}
+#bb-cloud-cv{{position:absolute;inset:0;z-index:6;pointer-events:none;}}
+.tv-tip{{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;padding:0 3px;font-size:11.6px;color:#64748b;user-select:none;}}
+.tv-tip .lnk{{color:#475569;cursor:pointer;font-weight:600;}}
+.tv-tip .lnk b{{color:#0284c7;}}
+</style></head><body>
+<div class="tv-shell" id="tv-shell">
+  <div class="pane" id="p1" style="height:316px;">
+    <canvas id="bb-cloud-cv"></canvas>
+    <div class="leg" id="leg1"></div>
+    <div class="mom-chip"><span class="mom-b" id="mom-b"></span><button type="button" class="fit-btn" id="fit-btn" title="Reset price & time scales">↺ Fit</button></div>
+  </div>
+  <div class="pane" id="p2" style="height:98px;">
+    <div class="leg" id="leg2"></div>
+    <div class="rsi-pill" id="rsi-pill"></div>
+  </div>
+  <div class="pane" id="p3" style="height:98px;">
+    <div class="leg" id="leg3"></div>
+  </div>
+  <div class="pane last" id="p4" style="height:112px;">
+    <div class="leg" id="leg4"></div>
+  </div>
+  <div id="tv-vxhair"></div>
+  <div id="tv-time-pill"></div>
+</div>
+<div class="tv-tip">
+  <span>Drag chart to pan · Drag price/time scale to stretch &amp; zoom · Wheel to zoom · Double-click axis to auto-fit</span>
+  <span class="lnk" id="wb-note">Double-click chart or name to open <b>{html_lib.escape(sym)}</b> in TradingView ↗</span>
+</div>
+<script>{lwc_js}</script>
+<script>
+const P = {data_json};
+const URL_TV = {json.dumps(tv_url)};
+const SMI_MODE = {json.dumps(smi_mode)};
+const SHOW_STRUCT = {json.dumps(bool(show_struct))};
+const SHOW_BB_FILL = {json.dumps(bool(show_bb_fill))};
+const SF_LBL = {json.dumps(sf_lbl)};
+const SS_LBL = {json.dumps(ss_lbl)};
+const bars = P.bars || [];
+const rawTimes = P.times || [];
+const isDaily = String(P.tf || "").toUpperCase() === "D";
+const tfLbl = isDaily ? "1D" : (/^\\d+$/.test(String(P.tf || "")) ? P.tf + "m" : String(P.tf || ""));
+
+// Guarantee strictly ascending unique timestamps
+const times = [];
+let prevT = 0;
+for (let i = 0; i < bars.length; i++) {{
+  let t = (rawTimes[i] !== undefined && rawTimes[i] !== null) ? Number(rawTimes[i]) : (1735600000 + i * 900);
+  if (i > 0 && t <= prevT) t = prevT + 1;
+  prevT = t;
+  times.push(t);
+}}
+const tIdx = new Map();
+times.forEach((t, i) => tIdx.set(t, i));
+
+const baseOpts = (el, showTime) => ({{
+  width: el.clientWidth || 880,
+  height: el.clientHeight || 100,
+  layout: {{ background: {{ type: "solid", color: "#ffffff" }}, textColor: "#475569", fontSize: 10.5, attributionLogo: showTime }},
+  grid: {{ vertLines: {{ color: "#f1f5f9" }}, horzLines: {{ color: "#f1f5f9" }} }},
+  crosshair: {{
+    mode: LightweightCharts.CrosshairMode.Normal,
+    vertLine: {{ visible: false, labelVisible: false }},
+    horzLine: {{ color: "#64748b", width: 1, style: 2, labelBackgroundColor: "#0f172a" }},
+  }},
+  rightPriceScale: {{
+    borderColor: "#dce3ec",
+    minimumWidth: 72,
+    scaleMargins: {{ top: 0.14, bottom: 0.08 }},
+    entireTextOnly: false,
+  }},
+  timeScale: {{
+    borderColor: "#dce3ec",
+    visible: showTime,
+    timeVisible: !isDaily,
+    secondsVisible: false,
+    rightOffset: 4,
+    barSpacing: 7.5,
+    minBarSpacing: 2,
+  }},
+  handleScroll: {{ mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }},
+  handleScale: {{ axisPressedMouseMove: {{ time: true, price: true }}, mouseWheel: true, pinch: true }},
+}});
+
+const p1 = document.getElementById("p1"), p2 = document.getElementById("p2"), p3 = document.getElementById("p3"), p4 = document.getElementById("p4");
+const c1 = LightweightCharts.createChart(p1, baseOpts(p1, false));
+const c2 = LightweightCharts.createChart(p2, baseOpts(p2, false));
+const c3 = LightweightCharts.createChart(p3, baseOpts(p3, false));
+const c4 = LightweightCharts.createChart(p4, baseOpts(p4, true));
+const allCharts = [c1, c2, c3, c4];
+
+// ---- PANE 1: Candles + BB Momentum + MSH/MSL Markers ----
+const candleS = c1.addCandlestickSeries({{
+  upColor: "#ffffff", downColor: "#1e293b",
+  borderUpColor: "#1e293b", borderDownColor: "#1e293b",
+  wickUpColor: "#334155", wickDownColor: "#1e293b",
+  priceLineVisible: true, lastValueVisible: true,
+  priceLineColor: "#64748b", priceLineWidth: 1, priceLineStyle: 2,
+}});
+const cData = [];
+const uOutD = [], uInD = [], basD = [], lInD = [], lOutD = [];
+const smSD = [], smMD = [], sfD = [], sfSigD = [], ssD = [], ssSigD = [], crsD = [], crsMaD = [];
+for (let i = 0; i < bars.length; i++) {{
+  const r = bars[i], t = times[i];
+  if (r[1] !== null && r[4] !== null) cData.push({{ time: t, open: r[1], high: r[2], low: r[3], close: r[4] }});
+  if (r[5] !== null) uOutD.push({{ time: t, value: r[5] }});
+  if (r[6] !== null) uInD.push({{ time: t, value: r[6] }});
+  if (r[7] !== null) basD.push({{ time: t, value: r[7] }});
+  if (r[8] !== null) lInD.push({{ time: t, value: r[8] }});
+  if (r[9] !== null) lOutD.push({{ time: t, value: r[9] }});
+  if (r[10] !== null) smSD.push({{ time: t, value: r[10] }});
+  if (r[11] !== null) smMD.push({{ time: t, value: r[11] }});
+  if (r[13] !== null) sfD.push({{ time: t, value: r[13] }});
+  if (r[14] !== null) sfSigD.push({{ time: t, value: r[14] }});
+  if (r[15] !== null) ssD.push({{ time: t, value: r[15] }});
+  if (r[16] !== null) ssSigD.push({{ time: t, value: r[16] }});
+  if (r[17] !== null) crsD.push({{ time: t, value: r[17] }});
+  if (r[18] !== null) crsMaD.push({{ time: t, value: r[18] }});
+}}
+candleS.setData(cData);
+const mkLine = (chart, color, width, dash=false, lastVal=false) => chart.addLineSeries({{
+  color, lineWidth: width, lineStyle: dash ? 2 : 0,
+  priceLineVisible: false, lastValueVisible: lastVal, crosshairMarkerVisible: false,
+}});
+const sUOut = mkLine(c1, "rgba(4,120,87,0.72)", 1.3);
+const sUIn  = mkLine(c1, "#059669", 1.5);
+const sBas  = mkLine(c1, "#2563eb", 1.6);
+const sLIn  = mkLine(c1, "#e11d48", 1.5);
+const sLOut = mkLine(c1, "rgba(190,18,60,0.72)", 1.3);
+sUOut.setData(uOutD); sUIn.setData(uInD); sBas.setData(basD); sLIn.setData(lInD); sLOut.setData(lOutD);
+
+// MSH / MSL badges are drawn on the 60fps Canvas overlay as authentic TradingView rounded pills (no arrows!)
+
+// ---- PANE 2: Strength Meter (SM) ----
+const sSm  = mkLine(c2, "#0284c7", 1.6, false, true);
+const sMtr = mkLine(c2, "#9333ea", 1.4, false, true);
+sSm.setData(smSD); sMtr.setData(smMD);
+[[80, "#e11d48"], [50, "#94a3b8"], [20, "#059669"]].forEach(([p, col]) => sSm.createPriceLine({{ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }}));
+c2.priceScale("right").applyOptions({{ scaleMargins: {{ top: 0.16, bottom: 0.12 }} }});
+const rsiPill = document.getElementById("rsi-pill");
+if (P.rsi21 !== null && P.rsi21 !== undefined) {{
+  const rv = Number(P.rsi21);
+  rsiPill.textContent = "RSI " + rv.toFixed(1);
+  rsiPill.style.color = (rv > 55 && rv <= 65) ? "#047857" : ((rv >= 35 && rv < 45) ? "#be123c" : "#0f172a");
+}} else {{ rsiPill.style.display = "none"; }}
+
+// ---- PANE 3: Dual Stoch MI (TradingView emerald/rose baseline extreme fills!) ----
+const primarySmiD = SMI_MODE === "Smooth (55,21,21)" ? ssD : sfD;
+const sSmiBgPos = c3.addBaselineSeries({{
+  baseValue: {{ type: "price", price: 40 }},
+  topLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(8,153,129,0.34)", topFillColor2: "rgba(8,153,129,0.04)",
+  bottomLineColor: "rgba(0,0,0,0)", bottomFillColor1: "rgba(0,0,0,0)", bottomFillColor2: "rgba(0,0,0,0)",
+  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+}});
+const sSmiBgNeg = c3.addBaselineSeries({{
+  baseValue: {{ type: "price", price: -40 }},
+  topLineColor: "rgba(0,0,0,0)", topFillColor1: "rgba(0,0,0,0)", topFillColor2: "rgba(0,0,0,0)",
+  bottomLineColor: "rgba(0,0,0,0)", bottomFillColor1: "rgba(242,54,69,0.04)", bottomFillColor2: "rgba(242,54,69,0.34)",
+  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+}});
+sSmiBgPos.setData(primarySmiD); sSmiBgNeg.setData(primarySmiD);
+let sSf = null, sSfSig = null, sSs = null, sSsSig = null;
+if (SMI_MODE !== "Smooth (55,21,21)") {{
+  sSf = mkLine(c3, "#0284c7", 1.5, false, true);
+  sSfSig = mkLine(c3, "#d97706", 1.3, false, SMI_MODE === "Fast (21,3,3)");
+  sSf.setData(sfD); sSfSig.setData(sfSigD);
+}}
+if (SMI_MODE !== "Fast (21,3,3)") {{
+  sSs = mkLine(c3, "#9333ea", 1.6, SMI_MODE === "Dual (Both)", true);
+  sSsSig = mkLine(c3, "#e11d48", 1.3, false, SMI_MODE === "Smooth (55,21,21)");
+  sSs.setData(ssD); sSsSig.setData(ssSigD);
+}}
+const smiRef = sSf || sSs;
+if (smiRef) [[40, "#059669"], [0, "#94a3b8"], [-40, "#e11d48"]].forEach(([p, col]) => smiRef.createPriceLine({{ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false }}));
+c3.priceScale("right").applyOptions({{ scaleMargins: {{ top: 0.24, bottom: 0.16 }} }});
+
+// ---- PANE 4: CRS (NIFTY, 50) — no crosshair dots/bubbles! ----
+const sCrs = c4.addLineSeries({{ color: "#0f172a", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {{ type: "price", precision: 3, minMove: 0.001 }} }});
+const sCrsMa = c4.addLineSeries({{ color: "#2563eb", lineWidth: 1.3, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {{ type: "price", precision: 3, minMove: 0.001 }} }});
+sCrs.setData(crsD); sCrsMa.setData(crsMaD);
+c4.priceScale("right").applyOptions({{ scaleMargins: {{ top: 0.22, bottom: 0.20 }} }});
+
+// ---- Momentum badge ----
+const momB = document.getElementById("mom-b");
+momB.textContent = P.mom || "No Momentum";
+if (P.mom === "Up Momentum") {{ momB.style.background = "#ecfdf5"; momB.style.color = "#047857"; momB.style.borderColor = "#a7f3d0"; }}
+else if (P.mom === "Down Momentum") {{ momB.style.background = "#fff1f2"; momB.style.color = "#be123c"; momB.style.borderColor = "#fecdd3"; }}
+else {{ momB.style.background = "#f1f5f9"; momB.style.color = "#334155"; momB.style.borderColor = "#cbd5e1"; }}
+
+// ---- Live 3-Zone BB Cloud Canvas Overlay (scales at 60fps when dragging/zooming!) ----
+const cv = document.getElementById("bb-cloud-cv");
+const ctx2 = cv.getContext("2d");
+const drawCloud = () => {{
+  const w = p1.clientWidth, h = p1.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {{
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    cv.style.width = w + "px"; cv.style.height = h + "px";
+  }}
+  ctx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx2.clearRect(0, 0, w, h);
+  const plotW = w - (c1.priceScale("right").width() || 72);
+  ctx2.save(); ctx2.beginPath(); ctx2.rect(0, 0, Math.max(0, plotW), h); ctx2.clip();
+  // 1) Optional 3-zone BB Filled Cloud
+  if (SHOW_BB_FILL) {{
+    const poly = (kA, kB, col) => {{
+      const top = [], bot = [];
+      for (let i = 0; i < bars.length; i++) {{
+        const vA = bars[i][kA], vB = bars[i][kB];
+        if (vA === null || vB === null) continue;
+        const x = c1.timeScale().timeToCoordinate(times[i]);
+        const yA = candleS.priceToCoordinate(vA), yB = candleS.priceToCoordinate(vB);
+        if (x === null || yA === null || yB === null) continue;
+        top.push([x, yA]); bot.push([x, yB]);
+      }}
+      if (top.length < 2) return;
+      ctx2.fillStyle = col; ctx2.beginPath();
+      ctx2.moveTo(top[0][0], top[0][1]);
+      for (let i = 1; i < top.length; i++) ctx2.lineTo(top[i][0], top[i][1]);
+      for (let i = bot.length - 1; i >= 0; i--) ctx2.lineTo(bot[i][0], bot[i][1]);
+      ctx2.closePath(); ctx2.fill();
+    }};
+    poly(5, 6, "rgba(16,185,129,0.13)");
+    poly(6, 8, "rgba(124,58,237,0.11)");
+    poly(8, 9, "rgba(244,63,94,0.13)");
+  }}
+  // 2) Authentic TradingView-style rounded MSH / MSL pivot speech-bubble badges (matching user screenshot!)
+  if (SHOW_STRUCT && Array.isArray(P.pins)) {{
+    const rrect = (x, y, bw, bh, r) => {{
+      ctx2.beginPath();
+      ctx2.moveTo(x + r, y); ctx2.lineTo(x + bw - r, y);
+      ctx2.quadraticCurveTo(x + bw, y, x + bw, y + r);
+      ctx2.lineTo(x + bw, y + bh - r);
+      ctx2.quadraticCurveTo(x + bw, y + bh, x + bw - r, y + bh);
+      ctx2.lineTo(x + r, y + bh);
+      ctx2.quadraticCurveTo(x, y + bh, x, y + bh - r);
+      ctx2.lineTo(x, y + r);
+      ctx2.quadraticCurveTo(x, y, x + r, y);
+      ctx2.closePath();
+    }};
+    ctx2.font = "800 8.5px ui-sans-serif, -apple-system, Segoe UI, Roboto, sans-serif";
+    ctx2.textAlign = "center";
+    ctx2.textBaseline = "middle";
+    const bw = 27, bh = 13.5, tri = 3.5;
+    // Smart vertical stagger so adjacent MSH / MSL bubbles never overlap!
+    const placedTop = [], placedBot = [];
+    for (const pin of P.pins) {{
+      const bi = pin[0], lvl = pin[1], typ = pin[2];
+      if (bi < 0 || bi >= times.length || lvl === null || lvl === undefined) continue;
+      const x = c1.timeScale().timeToCoordinate(times[bi]);
+      const y = candleS.priceToCoordinate(lvl);
+      if (x === null || y === null || x < -20 || x > plotW + 20) continue;
+      if (typ === 1) {{
+        let by = Math.max(2, y - bh - tri - 4);
+        for (const p of placedTop) {{
+          if (Math.abs(x - p[0]) < bw + 2 && Math.abs(by - p[1]) < bh + 3) by = Math.max(2, p[1] - bh - 4);
+        }}
+        placedTop.push([x, by]);
+        ctx2.fillStyle = "#fde2e2";
+        rrect(x - bw / 2, by, bw, bh, 3);
+        ctx2.fill();
+        ctx2.beginPath();
+        ctx2.moveTo(x - tri, by + bh); ctx2.lineTo(x + tri, by + bh); ctx2.lineTo(x, by + bh + tri);
+        ctx2.closePath(); ctx2.fill();
+        ctx2.fillStyle = "#b91c1c";
+        ctx2.fillText("MSH", x, by + bh / 2 + 0.5);
+      }} else {{
+        let by = Math.min(h - bh - 2, y + tri + 4);
+        for (const p of placedBot) {{
+          if (Math.abs(x - p[0]) < bw + 2 && Math.abs(by - p[1]) < bh + 3) by = Math.min(h - bh - 2, p[1] + bh + 4);
+        }}
+        placedBot.push([x, by]);
+        ctx2.fillStyle = "#dcfce7";
+        rrect(x - bw / 2, by, bw, bh, 3);
+        ctx2.fill();
+        ctx2.beginPath();
+        ctx2.moveTo(x - tri, by); ctx2.lineTo(x + tri, by); ctx2.lineTo(x, by - tri);
+        ctx2.closePath(); ctx2.fill();
+        ctx2.fillStyle = "#15803d";
+        ctx2.fillText("MSL", x, by + bh / 2 + 0.5);
+      }}
+    }}
+  }}
+  ctx2.restore();
+}};
+
+// ---- Dynamic Legends ----
+const leg1 = document.getElementById("leg1"), leg2 = document.getElementById("leg2"), leg3 = document.getElementById("leg3"), leg4 = document.getElementById("leg4");
+const fp = v => (v === null || v === undefined ? "—" : (Math.abs(v) >= 1000 ? Number(v).toLocaleString("en-IN", {{minimumFractionDigits:1, maximumFractionDigits:1}}) : Number(v).toFixed(2)));
+const renderLegends = (idx) => {{
+  const r = bars[idx] || bars[bars.length - 1];
+  if (!r) return;
+  const chg = (r[4] !== null && r[1] !== null) ? (r[4] - r[1]) : 0;
+  const pct = (r[1]) ? (chg / r[1] * 100) : 0;
+  const dc = chg >= 0 ? "#059669" : "#e11d48";
+  leg1.innerHTML = '<span class="tf-chip">' + tfLbl + '</span>'
+    + '<span>O <b style="color:#0f172a">' + fp(r[1]) + '</b> H <b style="color:#0f172a">' + fp(r[2]) + '</b> L <b style="color:#0f172a">' + fp(r[3]) + '</b> C <b style="color:' + dc + '">' + fp(r[4]) + '</b> <span style="color:' + dc + '">' + (chg>=0?'+':'') + chg.toFixed(2) + ' (' + (pct>=0?'+':'') + pct.toFixed(2) + '%)</span></span>';
+  leg2.innerHTML = 'Strength Meter <b style="color:#0284c7">' + (r[10]??'—') + '</b> · <b style="color:#9333ea">' + (r[11]??'—') + '</b>';
+  const smiParts = [];
+  if (SMI_MODE !== "Smooth (55,21,21)") smiParts.push('Fast(' + SF_LBL + ') <b style="color:#0284c7">' + (r[13]??'—') + '</b>/<b style="color:#d97706">' + (r[14]??'—') + '</b>');
+  if (SMI_MODE !== "Fast (21,3,3)") smiParts.push('Smooth(' + SS_LBL + ') <b style="color:#9333ea">' + (r[15]??'—') + '</b>/<b style="color:#e11d48">' + (r[16]??'—') + '</b>');
+  leg3.innerHTML = 'Stoch MI · ' + smiParts.join(' &nbsp;|&nbsp; ');
+  leg4.innerHTML = 'CRS (NIFTY,50) <b style="color:#0f172a">' + (r[17]??'—') + '</b> · <b style="color:#2563eb">' + (r[18]??'—') + '</b>';
+}};
+renderLegends(bars.length - 1);
+
+// ---- Sync Time Scales & Crosshairs Across ALL 4 Panes ----
+let syncingRange = false;
+allCharts.forEach((ch, ci) => {{
+  ch.timeScale().subscribeVisibleLogicalRangeChange(range => {{
+    if (!range || syncingRange) return;
+    syncingRange = true;
+    allCharts.forEach((other, oi) => {{ if (oi !== ci) other.timeScale().setVisibleLogicalRange(range); }});
+    syncingRange = false;
+    requestAnimationFrame(drawCloud);
+  }});
+}});
+// Redraw BB cloud whenever user drags vertical price scale too
+p1.addEventListener("pointermove", () => requestAnimationFrame(drawCloud));
+p1.addEventListener("wheel", () => requestAnimationFrame(drawCloud), {{ passive: true }});
+
+// ---- Synced Vertical Date Line ONLY Across Inactive Panes (Horizontal Line ONLY Where Cursor Is!) ----
+const vxh = document.getElementById("tv-vxhair");
+const tPill = document.getElementById("tv-time-pill");
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MOS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtIstTime = (ep) => {{
+  const d = new Date(ep * 1000); // already shifted +5:30 IST
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const yy = String(d.getUTCFullYear()).slice(-2);
+  if (isDaily) return DAYS[d.getUTCDay()] + " " + dd + " " + MOS[d.getUTCMonth()] + " '" + yy;
+  return DAYS[d.getUTCDay()] + " " + dd + " " + MOS[d.getUTCMonth()] + " '" + yy + "  " + hh + ":" + mm;
+}};
+let activePaneIdx = -1;
+[p1, p2, p3, p4].forEach((el, idx) => {{
+  el.addEventListener("pointerenter", () => {{ activePaneIdx = idx; }});
+}});
+const hideGlobalXh = () => {{
+  vxh.style.display = "none";
+  tPill.style.display = "none";
+  allCharts.forEach(o => o.clearCrosshairPosition());
+  renderLegends(bars.length - 1);
+}};
+document.getElementById("tv-shell").addEventListener("pointerleave", hideGlobalXh);
+
+let syncingXh = false;
+allCharts.forEach((ch, ci) => {{
+  ch.subscribeCrosshairMove(param => {{
+    if (syncingXh) return;
+    if (activePaneIdx !== -1 && activePaneIdx !== ci) return;
+    syncingXh = true;
+    // Clear horizontal crosshair & black right-axis pills from all OTHER panes!
+    allCharts.forEach((o, oi) => {{ if (oi !== ci) o.clearCrosshairPosition(); }});
+    const plotW = p1.clientWidth - (c1.priceScale("right").width() || 72);
+    if (!param || !param.time || !param.point || param.point.x < 0 || param.point.x > plotW) {{
+      vxh.style.display = "none";
+      tPill.style.display = "none";
+      renderLegends(bars.length - 1);
+    }} else {{
+      const idx = tIdx.get(param.time);
+      if (idx !== undefined) renderLegends(idx);
+      const xc = ch.timeScale().timeToCoordinate(param.time);
+      if (xc !== null && xc >= 0 && xc <= plotW) {{
+        vxh.style.left = xc.toFixed(1) + "px";
+        vxh.style.display = "block";
+        const cl = Math.max(54, Math.min(plotW - 54, xc));
+        tPill.style.left = cl.toFixed(1) + "px";
+        tPill.textContent = fmtIstTime(param.time);
+        tPill.style.display = "block";
+      }} else {{
+        vxh.style.display = "none";
+        tPill.style.display = "none";
+      }}
+    }}
+    syncingXh = false;
+  }});
+}});
+
+// Always auto-fit ALL 4 panes cleanly edge-to-edge on startup & when clicking Fit!
+const fitDefault = () => {{
+  syncingRange = true;
+  const rng = {{ from: -0.5, to: bars.length + 2.5 }};
+  allCharts.forEach(ch => {{
+    ch.priceScale("right").applyOptions({{ autoScale: true }});
+    ch.timeScale().setVisibleLogicalRange(rng);
+  }});
+  syncingRange = false;
+  requestAnimationFrame(drawCloud);
+}};
+fitDefault();
+document.getElementById("fit-btn").onclick = (e) => {{ e.stopPropagation(); fitDefault(); }};
+
+// Double-click plot area (NOT price/time axes!) or note opens TradingView
+const openTV = () => {{ const w = (() => {{ try {{ return window.parent || window; }} catch (e) {{ return window; }} }})(); w.open(URL_TV, "_blank", "noopener"); }};
+document.getElementById("wb-note").addEventListener("dblclick", e => {{ e.preventDefault(); openTV(); }});
+let nlt = 0;
+document.getElementById("wb-note").addEventListener("touchend", e => {{ const now = Date.now(); if (now - nlt < 380) {{ e.preventDefault(); openTV(); nlt = 0; }} else {{ nlt = now; }} }});
+[p1, p2, p3, p4].forEach((el, idx) => {{
+  el.addEventListener("dblclick", e => {{
+    if (e.target && e.target.closest && e.target.closest("button")) return;
+    const r = el.getBoundingClientRect();
+    const axisW = 72;
+    const inPriceAxis = (e.clientX - r.left) > (r.width - axisW);
+    const inTimeAxis = (idx === 3) && ((e.clientY - r.top) > (r.height - 26));
+    if (inPriceAxis || inTimeAxis) return; // let TradingView natively auto-fit the axis!
+    openTV();
+  }});
+}});
+
+// Responsive resize across phones, tablets, laptops & ultrawides
+const resizeAll = () => {{
+  allCharts.forEach((ch, i) => {{
+    const el = [p1, p2, p3, p4][i];
+    ch.applyOptions({{ width: Math.max(260, el.clientWidth), height: el.clientHeight }});
+  }});
+  requestAnimationFrame(drawCloud);
+}};
+const fitFrame = () => {{
+  try {{
+    const fe = window.frameElement;
+    if (!fe) return;
+    const h = Math.ceil(document.body.getBoundingClientRect().height) + 6;
+    if (h > 200) fe.style.height = h + "px";
+  }} catch (e) {{}}
+}};
+window.addEventListener("resize", () => {{ resizeAll(); fitFrame(); }});
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => {{ resizeAll(); fitFrame(); }}).observe(document.getElementById("tv-shell"));
+setTimeout(() => {{ resizeAll(); fitDefault(); fitFrame(); }}, 90);
+setTimeout(() => {{ resizeAll(); fitDefault(); fitFrame(); }}, 320);
+</script></body></html>"""
+
+
+def _build_4pane_svg(
+    ch: Optional[Dict[str, Any]],
+    smi_mode: str = "Fast (21,3,3)",
+    width: int = 920,
+    height: int = 580,
+    show_struct: bool = True,
+    show_bb_fill: bool = False,
+    smi_fast: Tuple[int, int, int] = SMI_FAST,
+    smi_smooth: Tuple[int, int, int] = SMI_SMOOTH,
+) -> str:
+    """TradingView-Grade Daylight Light 4-Pane Chart (BB Momentum, SM + RSI21, Dual Stoch MI, CRS)."""
     if not ch or not ch.get("bars") or len(ch["bars"]) < 5:
-        return f'<div style="height:{height}px;display:flex;align-items:center;justify-content:center;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;color:#64748b;">No candles available for chart</div>'
+        return f'<div style="height:{height}px;display:flex;align-items:center;justify-content:center;background:#ffffff;border:1px solid #d8dee6;border-radius:10px;color:#64748b;font-family:sans-serif;">No candles available for chart</div>'
     bars = ch["bars"]
     n = len(bars)
-    lp, rp = 10, 62
+    lp, rp = 8, 68
     pw = width - lp - rp
-    step = pw / n
+    # Signature TradingView right-side breathing room (~3.5 bars)
+    right_pad_bars = 3.5
+    step = pw / (n + right_pad_bars)
     cx = lambda i: lp + (i + 0.5) * step
+    plot_r = width - rp
 
-    p1_t, p1_h = 18, int(height * 0.46)
-    p2_t, p2_h = p1_t + p1_h + 12, int(height * 0.145)
-    p3_t, p3_h = p2_t + p2_h + 12, int(height * 0.15)
-    p4_t, p4_h = p3_t + p3_h + 12, height - (p3_t + p3_h + 12) - 20
+    # Crisp proportional 4-pane vertical stack
+    p1_t, p1_h = 8, int(height * 0.49)
+    p2_t, p2_h = p1_t + p1_h + 6, int(height * 0.145)
+    p3_t, p3_h = p2_t + p2_h + 6, int(height * 0.145)
+    p4_t, p4_h = p3_t + p3_h + 6, height - (p3_t + p3_h + 6) - 24
 
     vals = [b[k] for b in bars for k in (2, 3, 5, 9) if b[k] is not None]
     lo, hi = min(vals), max(vals)
-    pd_ = max(0.01, (hi - lo) * 0.065)
+    pd_ = max(0.01, (hi - lo) * 0.085)
     lo -= pd_
     hi += pd_
-    yp = lambda v: p1_t + (hi - v) / (hi - lo) * p1_h
+    yp = lambda v: p1_t + 18 + (hi - v) / (hi - lo) * max(30.0, p1_h - 24)
+    p1_plot_t, p1_plot_b = p1_t + 18, p1_t + p1_h - 6
 
     def _pth(k: int, fn) -> str:
         d = []
@@ -578,137 +1057,295 @@ def _build_4pane_svg(
         b_.reverse()
         return f'<polygon points="{" ".join(a + b_)}" fill="{col}"/>'
 
-    out = [f'<svg viewBox="0 0 {width} {height}" style="width:100%;height:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;display:block;box-shadow:0 2px 8px rgba(15,23,42,0.04);">']
+    def _fmt_p(v: float) -> str:
+        return f"{v:,.1f}" if abs(v) >= 1000 else f"{v:,.2f}"
 
-    _last_c_raw = bars[-1][4] if bars and bars[-1][4] is not None else None
-    _ray_ys = [yp(_last_c_raw)] if (_last_c_raw is not None and lo <= _last_c_raw <= hi) else []
-    for g in range(5):
-        y = p1_t + p1_h / 4.0 * g
-        pv = hi - (hi - lo) / 4.0 * g
-        out.append(f'<line x1="{lp}" y1="{y:.1f}" x2="{width-rp}" y2="{y:.1f}" stroke="#f1f5f9" stroke-width="0.9"/>')
-        if not any(abs(y - ry) < 13.0 for ry in _ray_ys):
-            out.append(f'<text x="{width-rp+6}" y="{y+3.5:.1f}" font-size="9.5" fill="#64748b">{pv:,.2f}</text>')
-    # Pure 2 Bollinger Bands (Outer ±2.5σ + Inner ±0.7σ + Basis MA) with optional 3-zone cloud fill
+    def _axis_pill(y: float, txt: str, bg: str, fg: str = "#ffffff", h_px: float = 16.0) -> str:
+        return (
+            f'<rect x="{plot_r+1}" y="{y-h_px/2:.1f}" width="{rp-3}" height="{h_px:.1f}" rx="3" fill="{bg}"/>'
+            f'<text x="{plot_r+(rp-1)/2:.1f}" y="{y+3.1:.1f}" text-anchor="middle" font-size="8.6" font-weight="700" fill="{fg}" style="font-variant-numeric:tabular-nums;">{txt}</text>'
+        )
+
+    def _deoverlap(items: List[Tuple[float, str, str]], min_gap: float = 15.5) -> List[Tuple[float, str, str]]:
+        # Sort by y ascending and nudge apart slightly
+        items = sorted(items, key=lambda t: t[0])
+        out_i = []
+        for y, txt, bg in items:
+            if out_i and y - out_i[-1][0] < min_gap:
+                y = out_i[-1][0] + min_gap
+            out_i.append((y, txt, bg))
+        return out_i
+
+    # Detect intraday day-break indices (e.g., 15:15 -> 09:15)
+    day_breaks = set()
+    for i in range(1, n):
+        if ":" in str(bars[i][0]) and ":" in str(bars[i - 1][0]) and str(bars[i][0]) < str(bars[i - 1][0]):
+            day_breaks.add(i)
+
+    # SVG defs (TradingView Stoch MI emerald/rose linear gradients + pane clip)
+    uid = f"wb{abs(hash((ch.get('tf',''), n, bars[-1][4] or 0))) % 99999}"
+    out = [
+        f'<svg id="wb-svg" viewBox="0 0 {width} {height}" style="width:100%;height:auto;background:#ffffff;border:1px solid #d5dce6;border-radius:10px;display:block;box-shadow:0 3px 12px rgba(15,23,42,0.05);">'
+        f'<defs>'
+        f'<linearGradient id="{uid}_sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#089981" stop-opacity="0.34"/><stop offset="100%" stop-color="#089981" stop-opacity="0.02"/></linearGradient>'
+        f'<linearGradient id="{uid}_sr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f23645" stop-opacity="0.02"/><stop offset="100%" stop-color="#f23645" stop-opacity="0.32"/></linearGradient>'
+        f'<clipPath id="{uid}_cp1"><rect x="{lp}" y="{p1_t}" width="{plot_r-lp}" height="{p1_h}"/></clipPath>'
+        f'<clipPath id="{uid}_cp3_hi"><rect x="{lp}" y="{p3_t}" width="{plot_r-lp}" height="1"/></clipPath>'
+        f'</defs>'
+    ]
+
+    # Right axis gutter background & vertical hairline + horizontal pane dividers
+    out.append(f'<rect x="{plot_r}" y="0" width="{rp}" height="{height-22}" fill="#fafbfd"/>')
+    out.append(f'<line x1="{plot_r}" y1="0" x2="{plot_r}" y2="{height-22}" stroke="#dce3ec" stroke-width="1"/>')
+    for sep_y in (p2_t - 3, p3_t - 3, p4_t - 3, height - 22):
+        out.append(f'<line x1="0" y1="{sep_y}" x2="{width}" y2="{sep_y}" stroke="#dce3ec" stroke-width="1"/>')
+
+    # Subtle vertical session-break & evenly spaced gridlines across all 4 panes
+    tk = max(1, n // 9)
+    for i in range(0, n, tk):
+        if i > 0 and i not in day_breaks:
+            out.append(f'<line x1="{cx(i):.1f}" y1="{p1_t}" x2="{cx(i):.1f}" y2="{height-22}" stroke="#f1f5f9" stroke-width="0.9"/>')
+    for i in sorted(day_breaks):
+        out.append(f'<line x1="{cx(i)-step/2:.1f}" y1="{p1_t}" x2="{cx(i)-step/2:.1f}" y2="{height-22}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>')
+
+    # ---- PANE 1: PRICE + BB MOMENTUM ----
+    _last_b = bars[-1]
+    _last_c = float(_last_b[4]) if (_last_b and _last_b[4] is not None) else None
+    _last_o = float(_last_b[1]) if (_last_b and _last_b[1] is not None) else _last_c
+    _yp_last = yp(_last_c) if (_last_c is not None and lo <= _last_c <= hi) else None
+
+    for g in range(6):
+        y = p1_plot_t + (p1_plot_b - p1_plot_t) / 5.0 * g
+        pv = hi - (hi - lo) / 5.0 * g
+        out.append(f'<line x1="{lp}" y1="{y:.1f}" x2="{plot_r}" y2="{y:.1f}" stroke="#f1f5f9" stroke-width="0.9"/>')
+        if _yp_last is None or abs(y - _yp_last) >= 13.5:
+            out.append(f'<text x="{plot_r+7}" y="{y+3.2:.1f}" font-size="8.8" fill="#64748b" style="font-variant-numeric:tabular-nums;">{_fmt_p(pv)}</text>')
+
+    # Clipped BB clouds + silky smooth rounded-join curves
+    out.append(f'<g clip-path="url(#{uid}_cp1)">')
     if show_bb_fill:
-        out.append(_fill(5, 6, yp, "rgba(16,185,129,0.14)"))
-        out.append(_fill(6, 8, yp, "rgba(124,58,237,0.13)"))
-        out.append(_fill(8, 9, yp, "rgba(244,63,94,0.14)"))
-    out.append(f'<path d="{_pth(5, yp)}" fill="none" stroke="#047857" stroke-opacity="0.72" stroke-width="1.25"/>')
-    out.append(f'<path d="{_pth(9, yp)}" fill="none" stroke="#be123c" stroke-opacity="0.72" stroke-width="1.25"/>')
-    out.append(f'<path d="{_pth(6, yp)}" fill="none" stroke="#059669" stroke-width="1.5"/>')
-    out.append(f'<path d="{_pth(8, yp)}" fill="none" stroke="#e11d48" stroke-width="1.5"/>')
-    out.append(f'<path d="{_pth(7, yp)}" fill="none" stroke="#1d4ed8" stroke-width="1.55"/>')
+        out.append(_fill(5, 6, yp, "rgba(16,185,129,0.13)"))
+        out.append(_fill(6, 8, yp, "rgba(124,58,237,0.11)"))
+        out.append(_fill(8, 9, yp, "rgba(244,63,94,0.13)"))
+    out.append(f'<path d="{_pth(5, yp)}" fill="none" stroke="#047857" stroke-opacity="0.65" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>')
+    out.append(f'<path d="{_pth(9, yp)}" fill="none" stroke="#be123c" stroke-opacity="0.65" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>')
+    out.append(f'<path d="{_pth(6, yp)}" fill="none" stroke="#059669" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>')
+    out.append(f'<path d="{_pth(8, yp)}" fill="none" stroke="#e11d48" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>')
+    out.append(f'<path d="{_pth(7, yp)}" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>')
 
-    cw = max(1.8, step * 0.56)
+    # Crisp TradingView-style candlesticks (hollow white up / solid slate down, centered wicks)
+    cw = max(2.2, min(11.0, step * 0.62))
+    hi_i, lo_i = -1, -1
+    hi_v, lo_v = -1e18, 1e18
     for i, b in enumerate(bars):
         if None in (b[1], b[2], b[3], b[4]):
             continue
+        if b[2] > hi_v:
+            hi_v, hi_i = float(b[2]), i
+        if b[3] < lo_v:
+            lo_v, lo_i = float(b[3]), i
         x = cx(i)
         up = b[4] >= b[1]
-        out.append(f'<line x1="{x:.1f}" y1="{yp(b[2]):.1f}" x2="{x:.1f}" y2="{yp(b[3]):.1f}" stroke="#1e293b" stroke-width="0.9"/>')
+        wc_col = "#334155" if up else "#1e293b"
+        out.append(f'<line x1="{x:.1f}" y1="{yp(b[2]):.1f}" x2="{x:.1f}" y2="{yp(b[3]):.1f}" stroke="{wc_col}" stroke-width="1"/>')
         y1, y2 = yp(max(b[1], b[4])), yp(min(b[1], b[4]))
-        out.append(f'<rect x="{x-cw/2:.1f}" y="{y1:.1f}" width="{cw:.1f}" height="{max(1.2, y2-y1):.1f}" fill="{"#ffffff" if up else "#334155"}" stroke="#1e293b" stroke-width="0.8"/>')
+        bh = max(1.2, y2 - y1)
+        out.append(f'<rect x="{x-cw/2:.1f}" y="{y1:.1f}" width="{cw:.1f}" height="{bh:.1f}" rx="0.4" fill="{"#ffffff" if up else "#1e293b"}" stroke="{wc_col}" stroke-width="0.9"/>')
 
-    # Unified live Price Line + right-axis price pill (same style as floating hover chart)
-    _last_b = bars[-1]
-    if _last_b and _last_b[4] is not None and lo <= _last_b[4] <= hi:
-        _lc = float(_last_b[4])
-        _lo = float(_last_b[1]) if _last_b[1] is not None else _lc
-        _yp_last = yp(_lc)
-        _lp_col = "#047857" if _lc >= _lo else "#be123c"
-        _lp_txt = f"{_lc:,.1f}" if _lc >= 1000 else f"{_lc:,.2f}"
-        out.append(f'<line x1="{lp}" y1="{_yp_last:.1f}" x2="{width-rp}" y2="{_yp_last:.1f}" stroke="{_lp_col}" stroke-dasharray="4,3" stroke-width="1.15" stroke-opacity="0.9"/>')
-        out.append(f'<rect x="{width-rp+2}" y="{_yp_last-8.5:.1f}" width="57" height="17" rx="3.5" fill="{_lp_col}"/>')
-        out.append(f'<text x="{width-rp+30.5:.1f}" y="{_yp_last+3.2:.1f}" text-anchor="middle" font-size="8.6" font-weight="800" fill="#ffffff">{_lp_txt}</text>')
+    # TradingView High / Low pivot callout flags (offset cleanly if bar also has an MSH/MSL badge!)
+    _pin_set = {(int(p[0]), int(p[2])) for p in (ch.get("pins") or [])[-12:] if 0 <= p[0] < n} if show_struct else set()
+    if hi_i >= 0 and lo_i >= 0:
+        hx, hy = cx(hi_i), yp(hi_v)
+        ht_x = min(plot_r - 36, max(lp + 36, hx))
+        hy_off = 19 if (hi_i, 1) in _pin_set else 5
+        out.append(f'<text x="{ht_x:.1f}" y="{max(p1_t+13, hy-hy_off):.1f}" text-anchor="middle" font-size="7.8" font-weight="700" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">H {_fmt_p(hi_v)}</text>')
+        lx, ly = cx(lo_i), yp(lo_v)
+        lt_x = min(plot_r - 36, max(lp + 36, lx))
+        ly_off = 22 if (lo_i, -1) in _pin_set else 12
+        out.append(f'<text x="{lt_x:.1f}" y="{min(p1_t+p1_h-3, ly+ly_off):.1f}" text-anchor="middle" font-size="7.8" font-weight="700" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">L {_fmt_p(lo_v)}</text>')
 
+    # MSH / MSL candle pivot badges
     if show_struct:
         for bi, lvl, typ in (ch.get("pins") or [])[-12:]:
             if 0 <= bi < n and lvl is not None:
                 x, y = cx(bi), yp(lvl)
                 if typ == 1:
-                    out.append(f'<rect x="{x-12:.1f}" y="{max(p1_t, y-14):.1f}" width="24" height="11" rx="3" fill="#f4b6b6"/>')
-                    out.append(f'<text x="{x:.1f}" y="{max(p1_t+8.5, y-5.5):.1f}" text-anchor="middle" font-size="7.1" font-weight="900" fill="#7f1d1d">MSH</text>')
+                    yb = max(p1_t + 2, y - 15)
+                    out.append(f'<rect x="{x-12:.1f}" y="{yb:.1f}" width="24" height="11.5" rx="2.5" fill="#fde2e2" stroke="#f87171" stroke-opacity="0.35" stroke-width="0.6"/>')
+                    out.append(f'<text x="{x:.1f}" y="{yb+8.3:.1f}" text-anchor="middle" font-size="6.9" font-weight="800" fill="#b91c1c">MSH</text>')
                 else:
-                    out.append(f'<rect x="{x-12:.1f}" y="{min(p1_t+p1_h-11, y+3):.1f}" width="24" height="11" rx="3" fill="#bbf7d0"/>')
-                    out.append(f'<text x="{x:.1f}" y="{min(p1_t+p1_h-2.5, y+11.5):.1f}" text-anchor="middle" font-size="7.1" font-weight="900" fill="#065f46">MSL</text>')
+                    yb = min(p1_t + p1_h - 13, y + 3.5)
+                    out.append(f'<rect x="{x-12:.1f}" y="{yb:.1f}" width="24" height="11.5" rx="2.5" fill="#dcfce7" stroke="#4ade80" stroke-opacity="0.38" stroke-width="0.6"/>')
+                    out.append(f'<text x="{x:.1f}" y="{yb+8.3:.1f}" text-anchor="middle" font-size="6.9" font-weight="800" fill="#15803d">MSL</text>')
+    out.append('</g>')
 
+    # Live Price Line + Right-Axis Solid Pill
+    if _yp_last is not None:
+        _lp_col = "#059669" if _last_c >= _last_o else "#e11d48"
+        out.append(f'<line x1="{lp}" y1="{_yp_last:.1f}" x2="{plot_r}" y2="{_yp_last:.1f}" stroke="{_lp_col}" stroke-dasharray="3,2.5" stroke-width="1.05" stroke-opacity="0.92"/>')
+        out.append(_axis_pill(_yp_last, _fmt_p(_last_c), _lp_col, "#ffffff", 17.0))
+
+    # Top-left clean TF + live OHLC legend target + Top-right Momentum pill
     tf_raw = str(ch.get("tf") or "").strip()
     tf_badge = ("1D" if tf_raw.upper() == "D" else (f"{tf_raw}m" if tf_raw.isdigit() else tf_raw)) if tf_raw else ""
+    lx_cur = lp + 4
     if tf_badge:
-        out.append(f'<rect x="{lp+4}" y="{p1_t+4}" width="{max(32, len(tf_badge)*7+14)}" height="18" rx="4.5" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.9"/>')
-        out.append(f'<text x="{lp+4 + max(32, len(tf_badge)*7+14)/2:.1f}" y="{p1_t+16}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#0f172a">{html_lib.escape(tf_badge)}</text>')
+        bw_ = max(32, len(tf_badge) * 7 + 12)
+        out.append(f'<rect x="{lx_cur}" y="{p1_t+3}" width="{bw_}" height="17" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.8"/>')
+        out.append(f'<text x="{lx_cur+bw_/2:.1f}" y="{p1_t+14.5}" text-anchor="middle" font-size="9.0" font-weight="800" fill="#0f172a">{html_lib.escape(tf_badge)}</text>')
+        lx_cur += bw_ + 8
+    _d_chg = (_last_c - _last_o) if (_last_c is not None and _last_o is not None) else 0.0
+    _d_pct = (_d_chg / _last_o * 100.0) if (_last_o and abs(_last_o) > 1e-9) else 0.0
+    _dc = "#059669" if _d_chg >= 0 else "#e11d48"
+    out.append(f'<rect x="{lx_cur-2}" y="{p1_t+3}" width="320" height="17" rx="4" fill="rgba(255,255,255,0.88)"/>')
+    out.append(
+        f'<text id="wb-ohlc" x="{lx_cur+2}" y="{p1_t+14.5}" font-size="9.0" font-weight="700" fill="#475569" style="font-variant-numeric:tabular-nums;">'
+        f'O <tspan fill="#0f172a">{_fmt_p(_last_o or 0)}</tspan> '
+        f'H <tspan fill="#0f172a">{_fmt_p(_last_b[2] or 0)}</tspan> '
+        f'L <tspan fill="#0f172a">{_fmt_p(_last_b[3] or 0)}</tspan> '
+        f'C <tspan fill="{_dc}">{_fmt_p(_last_c or 0)}</tspan> '
+        f'<tspan fill="{_dc}">{_d_chg:+.2f} ({_d_pct:+.2f}%)</tspan></text>'
+    )
     mom = ch.get("mom", "No Momentum")
     mbg = "#ecfdf5" if mom == "Up Momentum" else ("#fff1f2" if mom == "Down Momentum" else "#f1f5f9")
     mc = "#047857" if mom == "Up Momentum" else ("#be123c" if mom == "Down Momentum" else "#334155")
-    out.append(f'<rect x="{width-rp-104}" y="{p1_t+4}" width="98" height="19" rx="5" fill="{mbg}" stroke="{mc}" stroke-opacity="0.35" stroke-width="0.9"/>')
-    out.append(f'<text x="{width-rp-55}" y="{p1_t+17}" text-anchor="middle" font-size="9.5" font-weight="900" fill="{mc}">{html_lib.escape(mom)}</text>')
+    out.append(f'<rect x="{plot_r-104}" y="{p1_t+3}" width="98" height="18" rx="4.5" fill="{mbg}" stroke="{mc}" stroke-opacity="0.35" stroke-width="0.8"/>')
+    out.append(f'<text x="{plot_r-55}" y="{p1_t+15}" text-anchor="middle" font-size="8.9" font-weight="800" fill="{mc}">{html_lib.escape(mom)}</text>')
 
-    # PANE 2: Strength Meter (SM) + RSI(21) badge
-    p2_pt, p2_ph = p2_t + 14, max(24, p2_h - 15)
+    # ---- PANE 2: STRENGTH METER (SM) + RSI(21) ----
+    p2_pt, p2_ph = p2_t + 14, max(24, p2_h - 17)
     y2 = lambda v: p2_pt + (100.0 - v) / 100.0 * p2_ph
-    out.append(f'<line x1="{lp}" y1="{p2_t-5}" x2="{width-rp}" y2="{p2_t-5}" stroke="#e2e8f0" stroke-width="0.9"/>')
     for i, b in enumerate(bars):
         if b[12] == 1:
-            out.append(f'<rect x="{cx(i)-step/2:.1f}" y="{p2_pt}" width="{step:.1f}" height="{p2_ph}" fill="rgba(8,153,129,0.08)"/>')
+            out.append(f'<rect x="{cx(i)-step/2:.1f}" y="{p2_pt}" width="{step:.1f}" height="{p2_ph}" fill="rgba(8,153,129,0.085)"/>')
         elif b[12] == -1:
-            out.append(f'<rect x="{cx(i)-step/2:.1f}" y="{p2_pt}" width="{step:.1f}" height="{p2_ph}" fill="rgba(242,54,69,0.07)"/>')
-    for lv, col in [(80, "#f23645"), (50, "#94a3b8"), (20, "#089981")]:
-        out.append(f'<line x1="{lp}" y1="{y2(lv):.1f}" x2="{width-rp}" y2="{y2(lv):.1f}" stroke="{col}" stroke-opacity="0.55" stroke-dasharray="3,3" stroke-width="0.8"/>')
-        out.append(f'<text x="{width-rp+6}" y="{y2(lv)+3:.1f}" font-size="8.2" fill="#64748b">{lv}</text>')
-    out.append(f'<path d="{_pth(10, y2)}" fill="none" stroke="#0284c7" stroke-width="1.35"/>')
-    out.append(f'<path d="{_pth(11, y2)}" fill="none" stroke="#9333ea" stroke-width="1.25"/>')
-    out.append(f'<text x="{lp+4}" y="{p2_t+9.5}" font-size="8.9" font-weight="800" fill="#0f172a">Strength Meter <tspan fill="#0284c7">{ch.get("sm_str","—")}</tspan> · <tspan fill="#9333ea">{ch.get("sm_mtr","—")}</tspan></text>')
+            out.append(f'<rect x="{cx(i)-step/2:.1f}" y="{p2_pt}" width="{step:.1f}" height="{p2_ph}" fill="rgba(242,54,69,0.075)"/>')
+    for lv, col in [(80, "#e11d48"), (50, "#94a3b8"), (20, "#059669")]:
+        out.append(f'<line x1="{lp}" y1="{y2(lv):.1f}" x2="{plot_r}" y2="{y2(lv):.1f}" stroke="{col}" stroke-opacity="0.5" stroke-dasharray="3,3" stroke-width="0.8"/>')
+        out.append(f'<text x="{plot_r+7}" y="{y2(lv)+2.8:.1f}" font-size="7.8" fill="#94a3b8">{lv}</text>')
+    out.append(f'<path d="{_pth(10, y2)}" fill="none" stroke="#0284c7" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/>')
+    out.append(f'<path d="{_pth(11, y2)}" fill="none" stroke="#9333ea" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>')
+    # Pane 2 frosted legend + right-axis live pills
+    out.append(f'<rect x="{lp+2}" y="{p2_t}" width="175" height="13" rx="3" fill="rgba(255,255,255,0.9)"/>')
+    out.append(f'<text id="wb-sm" x="{lp+5}" y="{p2_t+9.5}" font-size="8.4" font-weight="800" fill="#0f172a">Strength Meter <tspan fill="#0284c7">{ch.get("sm_str","—")}</tspan> · <tspan fill="#9333ea">{ch.get("sm_mtr","—")}</tspan></text>')
+    p2_pills = []
+    if ch.get("sm_str") is not None:
+        p2_pills.append((max(p2_t + 8, min(p2_t + p2_h - 8, y2(float(ch["sm_str"])))), f"{float(ch['sm_str']):.1f}", "#0284c7"))
+    if ch.get("sm_mtr") is not None:
+        p2_pills.append((max(p2_t + 8, min(p2_t + p2_h - 8, y2(float(ch["sm_mtr"])))), f"{float(ch['sm_mtr']):.1f}", "#9333ea"))
+    for py_, pt_, pc_ in _deoverlap(p2_pills, 13.5):
+        out.append(_axis_pill(py_, pt_, pc_, "#ffffff", 13.0))
     rv = ch.get("rsi21")
     if rv is not None:
         rc = "#047857" if (55 < rv <= 65) else ("#be123c" if (35 <= rv < 45) else "#0f172a")
-        out.append(f'<rect x="{width//2-30}" y="{p2_pt+p2_ph//2-13}" width="60" height="25" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>')
-        out.append(f'<text x="{width//2}" y="{p2_pt+p2_ph//2+3}" text-anchor="middle" font-size="9.0" font-weight="900" fill="{rc}">RSI {rv:.1f}</text>')
+        out.append(f'<rect x="{plot_r//2-29}" y="{p2_pt+p2_ph//2-12}" width="58" height="24" rx="5.5" fill="rgba(255,255,255,0.95)" stroke="#cbd5e1" stroke-width="0.9"/>')
+        out.append(f'<text x="{plot_r//2}" y="{p2_pt+p2_ph//2+3}" text-anchor="middle" font-size="8.6" font-weight="900" fill="{rc}">RSI {rv:.1f}</text>')
 
-    # PANE 3: Dual Stoch MI
-    p3_pt, p3_ph = p3_t + 14, max(24, p3_h - 15)
+    # ---- PANE 3: DUAL STOCH MI (with TradingView emerald/rose gradient fills!) ----
+    p3_pt, p3_ph = p3_t + 14, max(24, p3_h - 17)
     y3 = lambda v: p3_pt + (110.0 - v) / 220.0 * p3_ph
-    out.append(f'<line x1="{lp}" y1="{p3_t-5}" x2="{width-rp}" y2="{p3_t-5}" stroke="#e2e8f0" stroke-width="0.9"/>')
-    out.append(f'<rect x="{lp}" y="{y3(40):.1f}" width="{pw}" height="{y3(-40)-y3(40):.1f}" fill="rgba(41,98,255,0.04)"/>')
-    for lv, col in [(40, "#089981"), (0, "#94a3b8"), (-40, "#f23645")]:
-        out.append(f'<line x1="{lp}" y1="{y3(lv):.1f}" x2="{width-rp}" y2="{y3(lv):.1f}" stroke="{col}" stroke-opacity="0.55" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        out.append(f'<text x="{width-rp+6}" y="{y3(lv)+3:.1f}" font-size="8.2" fill="#64748b">{lv}</text>')
+    out.append(f'<rect x="{lp}" y="{y3(40):.1f}" width="{plot_r-lp}" height="{y3(-40)-y3(40):.1f}" fill="rgba(37,99,235,0.035)"/>')
+    for lv, col in [(40, "#059669"), (0, "#94a3b8"), (-40, "#e11d48")]:
+        out.append(f'<line x1="{lp}" y1="{y3(lv):.1f}" x2="{plot_r}" y2="{y3(lv):.1f}" stroke="{col}" stroke-opacity="0.5" stroke-dasharray="2.5,2.5" stroke-width="0.8"/>')
+        out.append(f'<text x="{plot_r+7}" y="{y3(lv)+2.8:.1f}" font-size="7.8" fill="#94a3b8">{lv}</text>')
+    # Extreme fills above +40 / below -40 for active primary SMI line
+    _pri_k = 15 if smi_mode == "Smooth (55,21,21)" else 13
+    hi_pts, lo_pts = [], []
+    y40, ym40 = y3(40), y3(-40)
+    for i, b in enumerate(bars):
+        v = b[_pri_k]
+        if v is None:
+            continue
+        x = cx(i)
+        if v > 40:
+            hi_pts.append(f"{x:.1f},{y3(v):.1f}")
+        elif hi_pts:
+            _fl = hi_pts[0].split(",")[0]
+            _ll = hi_pts[-1].split(",")[0]
+            out.append(f'<polygon points="{_fl},{y40:.1f} ' + " ".join(hi_pts) + f' {_ll},{y40:.1f}" fill="url(#{uid}_sg)"/>')
+            hi_pts = []
+        if v < -40:
+            lo_pts.append(f"{x:.1f},{y3(v):.1f}")
+        elif lo_pts:
+            _fl = lo_pts[0].split(",")[0]
+            _ll = lo_pts[-1].split(",")[0]
+            out.append(f'<polygon points="{_fl},{ym40:.1f} ' + " ".join(lo_pts) + f' {_ll},{ym40:.1f}" fill="url(#{uid}_sr)"/>')
+            lo_pts = []
+    if hi_pts:
+        _fl, _ll = hi_pts[0].split(",")[0], hi_pts[-1].split(",")[0]
+        out.append(f'<polygon points="{_fl},{y40:.1f} ' + " ".join(hi_pts) + f' {_ll},{y40:.1f}" fill="url(#{uid}_sg)"/>')
+    if lo_pts:
+        _fl, _ll = lo_pts[0].split(",")[0], lo_pts[-1].split(",")[0]
+        out.append(f'<polygon points="{_fl},{ym40:.1f} ' + " ".join(lo_pts) + f' {_ll},{ym40:.1f}" fill="url(#{uid}_sr)"/>')
+
     lbl_parts = []
+    p3_pills = []
     _sf_lbl = f"{int(smi_fast[0])},{int(smi_fast[1])},{int(smi_fast[2])}"
     _ss_lbl = f"{int(smi_smooth[0])},{int(smi_smooth[1])},{int(smi_smooth[2])}"
     if smi_mode in ("Fast (21,3,3)", "Dual (Both)"):
-        out.append(f'<path d="{_pth(13, y3)}" fill="none" stroke="#0284c7" stroke-width="1.3"/>')
-        out.append(f'<path d="{_pth(14, y3)}" fill="none" stroke="#f59e0b" stroke-width="1.15"/>')
+        out.append(f'<path d="{_pth(13, y3)}" fill="none" stroke="#0284c7" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/>')
+        out.append(f'<path d="{_pth(14, y3)}" fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>')
         lbl_parts.append(f'Fast({_sf_lbl}) <tspan fill="#0284c7">{ch.get("smi_f","—")}</tspan>/<tspan fill="#d97706">{ch.get("smi_fs","—")}</tspan>')
+        if ch.get("smi_f") is not None:
+            p3_pills.append((max(p3_t + 8, min(p3_t + p3_h - 8, y3(float(ch["smi_f"])))), f"{float(ch['smi_f']):.1f}", "#0284c7"))
+        if smi_mode == "Fast (21,3,3)" and ch.get("smi_fs") is not None:
+            p3_pills.append((max(p3_t + 8, min(p3_t + p3_h - 8, y3(float(ch["smi_fs"])))), f"{float(ch['smi_fs']):.1f}", "#d97706"))
     if smi_mode in ("Smooth (55,21,21)", "Dual (Both)"):
-        out.append(f'<path d="{_pth(15, y3)}" fill="none" stroke="#9333ea" stroke-width="1.5" stroke-dasharray="{"4,2" if smi_mode=="Dual (Both)" else ""}"/>')
-        out.append(f'<path d="{_pth(16, y3)}" fill="none" stroke="#e11d48" stroke-width="1.2" stroke-opacity="0.85"/>')
+        dash = ' stroke-dasharray="4,2"' if smi_mode == "Dual (Both)" else ""
+        out.append(f'<path d="{_pth(15, y3)}" fill="none" stroke="#9333ea" stroke-width="1.45"{dash} stroke-linejoin="round" stroke-linecap="round"/>')
+        out.append(f'<path d="{_pth(16, y3)}" fill="none" stroke="#e11d48" stroke-width="1.2" stroke-opacity="0.88" stroke-linejoin="round" stroke-linecap="round"/>')
         lbl_parts.append(f'Smooth({_ss_lbl}) <tspan fill="#9333ea">{ch.get("smi_s","—")}</tspan>/<tspan fill="#e11d48">{ch.get("smi_ss","—")}</tspan>')
-    out.append(f'<text x="{lp+4}" y="{p3_t+9.5}" font-size="8.8" font-weight="800" fill="#0f172a">Stoch MI · {" &nbsp;|&nbsp; ".join(lbl_parts)}</text>')
+        if ch.get("smi_s") is not None:
+            p3_pills.append((max(p3_t + 8, min(p3_t + p3_h - 8, y3(float(ch["smi_s"])))), f"{float(ch['smi_s']):.1f}", "#9333ea"))
+        if smi_mode == "Smooth (55,21,21)" and ch.get("smi_ss") is not None:
+            p3_pills.append((max(p3_t + 8, min(p3_t + p3_h - 8, y3(float(ch["smi_ss"])))), f"{float(ch['smi_ss']):.1f}", "#e11d48"))
+    for py_, pt_, pc_ in _deoverlap(p3_pills, 13.5):
+        out.append(_axis_pill(py_, pt_, pc_, "#ffffff", 13.0))
+    out.append(f'<rect x="{lp+2}" y="{p3_t}" width="260" height="13" rx="3" fill="rgba(255,255,255,0.9)"/>')
+    out.append(f'<text id="wb-smi" x="{lp+5}" y="{p3_t+9.5}" font-size="8.4" font-weight="800" fill="#0f172a">Stoch MI · {" &nbsp;|&nbsp; ".join(lbl_parts)}</text>')
 
-    # PANE 4: CRS (NIFTY, 50) with soft emerald/rose spread fill
-    p4_pt, p4_ph = p4_t + 16, max(24, p4_h - 16)
-    out.append(f'<line x1="{lp}" y1="{p4_t-5}" x2="{width-rp}" y2="{p4_t-5}" stroke="#e2e8f0" stroke-width="0.9"/>')
+    # ---- PANE 4: CRS (NIFTY, 50) ----
+    p4_pt, p4_ph = p4_t + 14, max(22, p4_h - 17)
     c_vals = [b[k] for b in bars for k in (17, 18) if b[k] is not None]
     if c_vals and max(c_vals) > min(c_vals):
         cmn, cmx = min(c_vals), max(c_vals)
-        cp = (cmx - cmn) * 0.14
+        cp = (cmx - cmn) * 0.16
         cmn -= cp
         cmx += cp
         y4 = lambda v: p4_pt + (cmx - v) / (cmx - cmn) * p4_ph
         for i in range(n - 1):
             a1, b1, a2, b2 = bars[i][17], bars[i][18], bars[i + 1][17], bars[i + 1][18]
             if None not in (a1, b1, a2, b2):
-                fc = "rgba(8,153,129,0.20)" if a1 >= b1 else "rgba(242,54,69,0.16)"
+                fc = "rgba(8,153,129,0.22)" if a1 >= b1 else "rgba(242,54,69,0.18)"
                 out.append(f'<polygon points="{cx(i):.1f},{y4(a1):.1f} {cx(i+1):.1f},{y4(a2):.1f} {cx(i+1):.1f},{y4(b2):.1f} {cx(i):.1f},{y4(b1):.1f}" fill="{fc}"/>')
-        out.append(f'<path d="{_pth(18, y4)}" fill="none" stroke="#2962FF" stroke-width="1.15"/>')
-        out.append(f'<path d="{_pth(17, y4)}" fill="none" stroke="#0f172a" stroke-width="1.35"/>')
-        out.append(f'<text x="{width-rp+6}" y="{p4_pt+8}" font-size="8.2" fill="#64748b">{cmx:.3f}</text>')
-        out.append(f'<text x="{width-rp+6}" y="{p4_pt+p4_ph-1}" font-size="8.2" fill="#64748b">{cmn:.3f}</text>')
-    out.append(f'<text x="{lp+4}" y="{p4_t+9.5}" font-size="8.9" font-weight="800" fill="#0f172a">CRS (NIFTY,50) <tspan fill="#0f172a">{ch.get("crs","—")}</tspan> · <tspan fill="#2962FF">{ch.get("crs_ma","—")}</tspan></text>')
+        out.append(f'<path d="{_pth(18, y4)}" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>')
+        out.append(f'<path d="{_pth(17, y4)}" fill="none" stroke="#0f172a" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round"/>')
+        p4_pills = []
+        if ch.get("crs") is not None:
+            p4_pills.append((max(p4_t + 8, min(p4_t + p4_h - 8, y4(float(ch["crs"])))), f"{float(ch['crs']):.3f}", "#0f172a"))
+        if ch.get("crs_ma") is not None:
+            p4_pills.append((max(p4_t + 8, min(p4_t + p4_h - 8, y4(float(ch["crs_ma"])))), f"{float(ch['crs_ma']):.3f}", "#2563eb"))
+        for py_, pt_, pc_ in _deoverlap(p4_pills, 13.5):
+            out.append(_axis_pill(py_, pt_, pc_, "#ffffff", 13.0))
+    out.append(f'<rect x="{lp+2}" y="{p4_t}" width="185" height="13" rx="3" fill="rgba(255,255,255,0.9)"/>')
+    out.append(f'<text id="wb-crs" x="{lp+5}" y="{p4_t+9.5}" font-size="8.4" font-weight="800" fill="#0f172a">CRS (NIFTY,50) <tspan fill="#0f172a">{ch.get("crs","—")}</tspan> · <tspan fill="#2563eb">{ch.get("crs_ma","—")}</tspan></text>')
 
-    tk = max(1, n // 9)
+    # Time Axis Labels
     for i in range(0, n, tk):
-        out.append(f'<text x="{cx(i):.1f}" y="{height-4}" text-anchor="middle" font-size="8.5" fill="#64748b">{bars[i][0]}</text>')
+        is_db = i in day_breaks
+        out.append(f'<text x="{cx(i):.1f}" y="{height-7}" text-anchor="middle" font-size="8.4" font-weight="{"800" if is_db else "500"}" fill="{"#0f172a" if is_db else "#64748b"}">{bars[i][0]}</text>')
+
+    # Interactive crosshair overlay layer (driven by JS on Chart Workbench)
+    out.append(
+        f'<g id="wb-xhair" style="display:none;pointer-events:none;">'
+        f'<line id="wb-xv" x1="0" y1="{p1_t}" x2="0" y2="{height-22}" stroke="#64748b" stroke-width="0.9" stroke-dasharray="3,3"/>'
+        f'<line id="wb-xh" x1="{lp}" y1="0" x2="{plot_r}" y2="0" stroke="#64748b" stroke-width="0.9" stroke-dasharray="3,3"/>'
+        f'<rect id="wb-xp-bg" x="{plot_r+1}" y="0" width="{rp-3}" height="16" rx="3" fill="#0f172a"/>'
+        f'<text id="wb-xp-tx" x="{plot_r+(rp-1)/2:.1f}" y="0" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff"></text>'
+        f'<rect id="wb-xt-bg" x="0" y="{height-21}" width="44" height="17" rx="3" fill="#0f172a"/>'
+        f'<text id="wb-xt-tx" x="0" y="{height-9.5}" text-anchor="middle" font-size="8.2" font-weight="700" fill="#ffffff"></text>'
+        f'</g>'
+    )
     out.append("</svg>")
     return "".join(out)
 
@@ -957,120 +1594,185 @@ function toP(x, y) {
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
 function renderLight4Pane(ch, W, H, smiMode) {
   if (!ch || !ch.bars || ch.bars.length < 4) return '<div style="width:'+W+'px;height:'+H+'px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px;">No candle data loaded</div>';
-  const b = ch.bars, n = b.length, lp = 7, rp = 52, pw = W - lp - rp, step = pw / n, cx = i => lp + (i + 0.5) * step;
-  const p1t = 13, p1h = Math.round(H * 0.455), p2t = p1t + p1h + 9, p2h = Math.round(H * 0.14), p3t = p2t + p2h + 9, p3h = Math.round(H * 0.14), p4t = p3t + p3h + 9, p4h = H - p4t - 18;
+  const b = ch.bars, n = b.length, lp = 6, rp = 56, pw = W - lp - rp, plotR = W - rp;
+  const step = pw / (n + 2.8), cx = i => lp + (i + 0.5) * step;
+  const p1t = 6, p1h = Math.round(H * 0.48), p2t = p1t + p1h + 5, p2h = Math.round(H * 0.145), p3t = p2t + p2h + 5, p3h = Math.round(H * 0.145), p4t = p3t + p3h + 5, p4h = H - p4t - 18;
+  const p1pt = p1t + 12, p1pb = p1t + p1h - 4;
   let lo = Infinity, hi = -Infinity;
   for (const r of b) for (const k of [2,3,5,9]) if (r[k] !== null) { if (r[k] < lo) lo = r[k]; if (r[k] > hi) hi = r[k]; }
-  const pd = Math.max(0.01, (hi - lo) * 0.06); lo -= pd; hi += pd;
-  const yp = v => p1t + (hi - v) / (hi - lo) * p1h;
+  const pd = Math.max(0.01, (hi - lo) * 0.085); lo -= pd; hi += pd;
+  const yp = v => p1pt + (hi - v) / (hi - lo) * Math.max(20, p1pb - p1pt);
+  const fp = v => (Math.abs(v) >= 1000 ? Number(v).toFixed(1) : Number(v).toFixed(2));
   const pth = (k, fn) => { let d = ""; for (let i = 0; i < n; i++) if (b[i][k] !== null) d += (d ? "L" : "M") + cx(i).toFixed(1) + "," + fn(b[i][k]).toFixed(1); return d; };
-  const out = ['<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;max-width:'+W+'px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;display:block;">'];
+  const pill = (y, txt, bg, hpx=12.5) => '<rect x="'+(plotR+1)+'" y="'+(y-hpx/2).toFixed(1)+'" width="'+(rp-2)+'" height="'+hpx+'" rx="2.5" fill="'+bg+'"/><text x="'+(plotR+(rp-1)/2).toFixed(1)+'" y="'+(y+2.5).toFixed(1)+'" text-anchor="middle" font-size="7.1" font-weight="700" fill="#fff">'+txt+'</text>';
+  const deov = (arr, gap=11.5) => { arr.sort((a,c)=>a[0]-c[0]); for (let i=1;i<arr.length;i++) if (arr[i][0]-arr[i-1][0]<gap) arr[i][0]=arr[i-1][0]+gap; return arr; };
+  const uid = "hp"+Math.floor(Math.random()*99999);
+  const out = [
+    '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;max-width:'+W+'px;background:#fff;border:1px solid #d5dce6;border-radius:8px;display:block;">',
+    '<defs><linearGradient id="'+uid+'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#089981" stop-opacity="0.34"/><stop offset="100%" stop-color="#089981" stop-opacity="0.02"/></linearGradient>',
+    '<linearGradient id="'+uid+'r" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f23645" stop-opacity="0.02"/><stop offset="100%" stop-color="#f23645" stop-opacity="0.32"/></linearGradient>',
+    '<clipPath id="'+uid+'c1"><rect x="'+lp+'" y="'+p1t+'" width="'+(plotR-lp)+'" height="'+p1h+'"/></clipPath></defs>',
+    '<rect x="'+plotR+'" y="0" width="'+rp+'" height="'+(H-16)+'" fill="#fafbfd"/>',
+    '<line x1="'+plotR+'" y1="0" x2="'+plotR+'" y2="'+(H-16)+'" stroke="#dce3ec" stroke-width="0.9"/>',
+    '<line x1="0" y1="'+(p2t-2.5)+'" x2="'+W+'" y2="'+(p2t-2.5)+'" stroke="#dce3ec" stroke-width="0.9"/>',
+    '<line x1="0" y1="'+(p3t-2.5)+'" x2="'+W+'" y2="'+(p3t-2.5)+'" stroke="#dce3ec" stroke-width="0.9"/>',
+    '<line x1="0" y1="'+(p4t-2.5)+'" x2="'+W+'" y2="'+(p4t-2.5)+'" stroke="#dce3ec" stroke-width="0.9"/>',
+    '<line x1="0" y1="'+(H-16)+'" x2="'+W+'" y2="'+(H-16)+'" stroke="#dce3ec" stroke-width="0.9"/>'
+  ];
+  const dayBreaks = new Set();
+  for (let i = 1; i < n; i++) if (String(b[i][0]).includes(":") && String(b[i-1][0]).includes(":") && b[i][0] < b[i-1][0]) dayBreaks.add(i);
+  dayBreaks.forEach(i => out.push('<line x1="'+(cx(i)-step/2).toFixed(1)+'" y1="'+p1t+'" x2="'+(cx(i)-step/2).toFixed(1)+'" y2="'+(H-16)+'" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2.5,2.5"/>'));
   const lastBar = b[n - 1];
   const lastC = (lastBar && lastBar[4] !== null) ? Number(lastBar[4]) : null;
   const lastO = (lastBar && lastBar[1] !== null) ? Number(lastBar[1]) : lastC;
   const ypLast = (lastC !== null && lastC >= lo && lastC <= hi) ? yp(lastC) : null;
-  for (let g = 0; g <= 2; g++) {
-    const y = p1t + p1h / 2 * g, pv = hi - (hi - lo) / 2 * g;
-    out.push('<line x1="'+lp+'" y1="'+y.toFixed(1)+'" x2="'+(W-rp)+'" y2="'+y.toFixed(1)+'" stroke="#f1f5f9" stroke-width="0.7"/>');
-    if (ypLast === null || Math.abs(y - ypLast) >= 10) {
-      out.push('<text x="'+(W-rp+4)+'" y="'+(y+3).toFixed(1)+'" font-size="8" fill="#64748b">'+pv.toFixed(1)+'</text>');
-    }
+  for (let g = 0; g <= 3; g++) {
+    const y = p1pt + (p1pb - p1pt) / 3 * g, pv = hi - (hi - lo) / 3 * g;
+    out.push('<line x1="'+lp+'" y1="'+y.toFixed(1)+'" x2="'+plotR+'" y2="'+y.toFixed(1)+'" stroke="#f1f5f9" stroke-width="0.7"/>');
+    if (ypLast === null || Math.abs(y - ypLast) >= 10) out.push('<text x="'+(plotR+4)+'" y="'+(y+2.6).toFixed(1)+'" font-size="7.3" fill="#64748b">'+fp(pv)+'</text>');
   }
   const fillB = (ka, kb, col) => {
     const a = [], c = [];
-    for (let i = 0; i < n; i++) if (b[i][ka] !== null && b[i][kb] !== null) {
-      a.push(cx(i).toFixed(1)+","+yp(b[i][ka]).toFixed(1));
-      c.push(cx(i).toFixed(1)+","+yp(b[i][kb]).toFixed(1));
-    }
+    for (let i = 0; i < n; i++) if (b[i][ka] !== null && b[i][kb] !== null) { a.push(cx(i).toFixed(1)+","+yp(b[i][ka]).toFixed(1)); c.push(cx(i).toFixed(1)+","+yp(b[i][kb]).toFixed(1)); }
     if (a.length < 2) return "";
     c.reverse();
     return '<polygon points="'+a.concat(c).join(" ")+'" fill="'+col+'"/>';
   };
+  out.push('<g clip-path="url(#'+uid+'c1)">');
   if (typeof SHOW_BB_FILL !== "undefined" && SHOW_BB_FILL) {
-    out.push(fillB(5, 6, "rgba(16,185,129,0.14)"));
-    out.push(fillB(6, 8, "rgba(124,58,237,0.13)"));
-    out.push(fillB(8, 9, "rgba(244,63,94,0.14)"));
+    out.push(fillB(5, 6, "rgba(16,185,129,0.13)"));
+    out.push(fillB(6, 8, "rgba(124,58,237,0.11)"));
+    out.push(fillB(8, 9, "rgba(244,63,94,0.13)"));
   }
-  out.push('<path d="'+pth(5,yp)+'" fill="none" stroke="#047857" stroke-opacity="0.72" stroke-width="1.05"/>');
-  out.push('<path d="'+pth(9,yp)+'" fill="none" stroke="#be123c" stroke-opacity="0.72" stroke-width="1.05"/>');
-  out.push('<path d="'+pth(6,yp)+'" fill="none" stroke="#059669" stroke-width="1.3"/>');
-  out.push('<path d="'+pth(8,yp)+'" fill="none" stroke="#e11d48" stroke-width="1.3"/>');
-  out.push('<path d="'+pth(7,yp)+'" fill="none" stroke="#1d4ed8" stroke-width="1.35"/>');
-  const cw = Math.max(1.5, step * 0.56);
+  out.push('<path d="'+pth(5,yp)+'" fill="none" stroke="#047857" stroke-opacity="0.65" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>');
+  out.push('<path d="'+pth(9,yp)+'" fill="none" stroke="#be123c" stroke-opacity="0.65" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>');
+  out.push('<path d="'+pth(6,yp)+'" fill="none" stroke="#059669" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>');
+  out.push('<path d="'+pth(8,yp)+'" fill="none" stroke="#e11d48" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>');
+  out.push('<path d="'+pth(7,yp)+'" fill="none" stroke="#2563eb" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>');
+  const cw = Math.max(1.8, Math.min(8.5, step * 0.62));
+  let hiI = -1, loI = -1, hiV = -Infinity, loV = Infinity;
   for (let i = 0; i < n; i++) {
     const r = b[i]; if (r[1] === null) continue;
-    const x = cx(i), up = r[4] >= r[1];
-    out.push('<line x1="'+x.toFixed(1)+'" y1="'+yp(r[2]).toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+yp(r[3]).toFixed(1)+'" stroke="#1e293b" stroke-width="0.75"/>');
+    if (r[2] > hiV) { hiV = r[2]; hiI = i; }
+    if (r[3] < loV) { loV = r[3]; loI = i; }
+    const x = cx(i), up = r[4] >= r[1], wc = up ? "#334155" : "#1e293b";
+    out.push('<line x1="'+x.toFixed(1)+'" y1="'+yp(r[2]).toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+yp(r[3]).toFixed(1)+'" stroke="'+wc+'" stroke-width="0.8"/>');
     const y1 = yp(Math.max(r[1], r[4])), y2 = yp(Math.min(r[1], r[4]));
-    out.push('<rect x="'+(x-cw/2).toFixed(1)+'" y="'+y1.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+Math.max(1, y2-y1).toFixed(1)+'" fill="'+(up?'#fff':'#334155')+'" stroke="#1e293b" stroke-width="0.65"/>');
+    out.push('<rect x="'+(x-cw/2).toFixed(1)+'" y="'+y1.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+Math.max(1, y2-y1).toFixed(1)+'" fill="'+(up?'#fff':'#1e293b')+'" stroke="'+wc+'" stroke-width="0.7"/>');
   }
-  if (ypLast !== null) {
-    const lpCol = (lastC >= lastO) ? "#047857" : "#be123c";
-    const lpTxt = (lastC >= 1000) ? lastC.toFixed(1) : lastC.toFixed(2);
-    out.push('<line x1="'+lp+'" y1="'+ypLast.toFixed(1)+'" x2="'+(W-rp)+'" y2="'+ypLast.toFixed(1)+'" stroke="'+lpCol+'" stroke-dasharray="3,2.5" stroke-width="1.05" stroke-opacity="0.9"/>');
-    out.push('<rect x="'+(W-rp+2)+'" y="'+(ypLast-6.5).toFixed(1)+'" width="48" height="13" rx="3" fill="'+lpCol+'"/>');
-    out.push('<text x="'+(W-rp+26)+'" y="'+(ypLast+2.6).toFixed(1)+'" text-anchor="middle" font-size="7.3" font-weight="800" fill="#ffffff">'+lpTxt+'</text>');
+  const showSt = (typeof SHOW_STRUCT === "undefined" || SHOW_STRUCT) && Array.isArray(ch.pins);
+  const visPins = showSt ? ch.pins.slice(-10) : [];
+  const pinSet = new Set(visPins.map(p => p[0] + ":" + p[2]));
+  if (hiI >= 0) {
+    const hOff = pinSet.has(hiI + ":1") ? 15.5 : 3.5;
+    out.push('<text x="'+Math.min(plotR-26, Math.max(lp+26, cx(hiI))).toFixed(1)+'" y="'+Math.max(p1t+9, yp(hiV)-hOff).toFixed(1)+'" text-anchor="middle" font-size="6.4" font-weight="700" fill="#475569" stroke="#fff" stroke-width="2.4" paint-order="stroke">H '+fp(hiV)+'</text>');
   }
-  if ((typeof SHOW_STRUCT === "undefined" || SHOW_STRUCT) && Array.isArray(ch.pins)) {
-    const pins = ch.pins.slice(-10);
-    for (const p of pins) {
+  if (loI >= 0) {
+    const lOff = pinSet.has(loI + ":-1") ? 18.5 : 9;
+    out.push('<text x="'+Math.min(plotR-26, Math.max(lp+26, cx(loI))).toFixed(1)+'" y="'+Math.min(p1t+p1h-2, yp(loV)+lOff).toFixed(1)+'" text-anchor="middle" font-size="6.4" font-weight="700" fill="#475569" stroke="#fff" stroke-width="2.4" paint-order="stroke">L '+fp(loV)+'</text>');
+  }
+  if (showSt) {
+    for (const p of visPins) {
       const bi = p[0], lvl = p[1], typ = p[2];
       if (bi < 0 || bi >= n || lvl === null) continue;
       const px = cx(bi), py = yp(lvl);
       if (typ === 1) {
-        const yB = Math.max(p1t, py - 12);
-        out.push('<rect x="'+(px-11).toFixed(1)+'" y="'+yB.toFixed(1)+'" width="22" height="10" rx="2.5" fill="#f4b6b6"/>');
-        out.push('<text x="'+px.toFixed(1)+'" y="'+(yB+7.5).toFixed(1)+'" text-anchor="middle" font-size="6.3" font-weight="900" fill="#7f1d1d">MSH</text>');
+        const yB = Math.max(p1t + 1, py - 12);
+        out.push('<rect x="'+(px-10.5).toFixed(1)+'" y="'+yB.toFixed(1)+'" width="21" height="9.5" rx="2" fill="#fde2e2" stroke="#f87171" stroke-opacity="0.35" stroke-width="0.6"/>');
+        out.push('<text x="'+px.toFixed(1)+'" y="'+(yB+7).toFixed(1)+'" text-anchor="middle" font-size="5.9" font-weight="800" fill="#b91c1c">MSH</text>');
       } else {
-        const yB = Math.min(p1t + p1h - 10, py + 2);
-        out.push('<rect x="'+(px-11).toFixed(1)+'" y="'+yB.toFixed(1)+'" width="22" height="10" rx="2.5" fill="#bbf7d0"/>');
-        out.push('<text x="'+px.toFixed(1)+'" y="'+(yB+7.5).toFixed(1)+'" text-anchor="middle" font-size="6.3" font-weight="900" fill="#065f46">MSL</text>');
+        const yB = Math.min(p1t + p1h - 10, py + 2.5);
+        out.push('<rect x="'+(px-10.5).toFixed(1)+'" y="'+yB.toFixed(1)+'" width="21" height="9.5" rx="2" fill="#dcfce7" stroke="#4ade80" stroke-opacity="0.38" stroke-width="0.6"/>');
+        out.push('<text x="'+px.toFixed(1)+'" y="'+(yB+7).toFixed(1)+'" text-anchor="middle" font-size="5.9" font-weight="800" fill="#15803d">MSL</text>');
       }
     }
   }
+  out.push('</g>');
+  if (ypLast !== null) {
+    const lpCol = (lastC >= lastO) ? "#059669" : "#e11d48";
+    out.push('<line x1="'+lp+'" y1="'+ypLast.toFixed(1)+'" x2="'+plotR+'" y2="'+ypLast.toFixed(1)+'" stroke="'+lpCol+'" stroke-dasharray="2.5,2" stroke-width="0.95" stroke-opacity="0.92"/>');
+    out.push(pill(ypLast, fp(lastC), lpCol, 13.5));
+  }
   const mc = ch.mom === "Up Momentum" ? "#047857" : (ch.mom === "Down Momentum" ? "#be123c" : "#334155");
-  out.push('<text x="'+(W-rp-3)+'" y="'+(p1t+8)+'" text-anchor="end" font-size="8" font-weight="800" fill="'+mc+'">'+esc(ch.mom)+'</text>');
+  const mbg = ch.mom === "Up Momentum" ? "#ecfdf5" : (ch.mom === "Down Momentum" ? "#fff1f2" : "#f1f5f9");
+  out.push('<rect x="'+(plotR-78)+'" y="'+(p1t+1)+'" width="75" height="13.5" rx="3" fill="'+mbg+'" stroke="'+mc+'" stroke-opacity="0.3" stroke-width="0.6"/>');
+  out.push('<text x="'+(plotR-40.5)+'" y="'+(p1t+10)+'" text-anchor="middle" font-size="7.1" font-weight="800" fill="'+mc+'">'+esc(ch.mom)+'</text>');
   // P2 SM
-  const p2pt = p2t + 10, p2ph = Math.max(18, p2h - 11), ys2 = v => p2pt + (100 - v) / 100 * p2ph;
-  out.push('<line x1="'+lp+'" y1="'+(p2t-2)+'" x2="'+(W-rp)+'" y2="'+(p2t-2)+'" stroke="#e2e8f0" stroke-width="0.7"/>');
-  out.push('<line x1="'+lp+'" y1="'+ys2(80).toFixed(1)+'" x2="'+(W-rp)+'" y2="'+ys2(80).toFixed(1)+'" stroke="#f23645" stroke-dasharray="2,2" stroke-width="0.6"/>');
-  out.push('<line x1="'+lp+'" y1="'+ys2(20).toFixed(1)+'" x2="'+(W-rp)+'" y2="'+ys2(20).toFixed(1)+'" stroke="#089981" stroke-dasharray="2,2" stroke-width="0.6"/>');
-  out.push('<path d="'+pth(10,ys2)+'" fill="none" stroke="#0284c7" stroke-width="1.15"/>');
-  out.push('<path d="'+pth(11,ys2)+'" fill="none" stroke="#9333ea" stroke-width="1.05"/>');
-  out.push('<text x="'+(lp+2)+'" y="'+(p2t+7)+'" font-size="7.5" font-weight="800" fill="#0f172a">SM <tspan fill="#0284c7">'+(ch.sm_str??'-')+'</tspan>/<tspan fill="#9333ea">'+(ch.sm_mtr??'-')+'</tspan> · RSI '+(ch.rsi21??'-')+'</text>');
+  const p2pt = p2t + 10, p2ph = Math.max(16, p2h - 12), ys2 = v => p2pt + (100 - v) / 100 * p2ph;
+  for (let i = 0; i < n; i++) {
+    if (b[i][12] === 1) out.push('<rect x="'+(cx(i)-step/2).toFixed(1)+'" y="'+p2pt+'" width="'+step.toFixed(1)+'" height="'+p2ph+'" fill="rgba(8,153,129,0.085)"/>');
+    else if (b[i][12] === -1) out.push('<rect x="'+(cx(i)-step/2).toFixed(1)+'" y="'+p2pt+'" width="'+step.toFixed(1)+'" height="'+p2ph+'" fill="rgba(242,54,69,0.075)"/>');
+  }
+  out.push('<line x1="'+lp+'" y1="'+ys2(80).toFixed(1)+'" x2="'+plotR+'" y2="'+ys2(80).toFixed(1)+'" stroke="#e11d48" stroke-opacity="0.5" stroke-dasharray="2,2" stroke-width="0.6"/>');
+  out.push('<line x1="'+lp+'" y1="'+ys2(20).toFixed(1)+'" x2="'+plotR+'" y2="'+ys2(20).toFixed(1)+'" stroke="#059669" stroke-opacity="0.5" stroke-dasharray="2,2" stroke-width="0.6"/>');
+  out.push('<path d="'+pth(10,ys2)+'" fill="none" stroke="#0284c7" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>');
+  out.push('<path d="'+pth(11,ys2)+'" fill="none" stroke="#9333ea" stroke-width="1.05" stroke-linejoin="round" stroke-linecap="round"/>');
+  out.push('<rect x="'+(lp+1)+'" y="'+p2t+'" width="128" height="9.5" rx="2" fill="rgba(255,255,255,0.9)"/>');
+  out.push('<text x="'+(lp+3)+'" y="'+(p2t+7.2)+'" font-size="6.9" font-weight="800" fill="#0f172a">SM <tspan fill="#0284c7">'+(ch.sm_str??'-')+'</tspan>/<tspan fill="#9333ea">'+(ch.sm_mtr??'-')+'</tspan> · RSI '+(ch.rsi21??'-')+'</text>');
+  const p2pl = [];
+  if (ch.sm_str !== null && ch.sm_str !== undefined) p2pl.push([Math.max(p2t+7, Math.min(p2t+p2h-7, ys2(ch.sm_str))), Number(ch.sm_str).toFixed(1), "#0284c7"]);
+  if (ch.sm_mtr !== null && ch.sm_mtr !== undefined) p2pl.push([Math.max(p2t+7, Math.min(p2t+p2h-7, ys2(ch.sm_mtr))), Number(ch.sm_mtr).toFixed(1), "#9333ea"]);
+  deov(p2pl, 11).forEach(q => out.push(pill(q[0], q[1], q[2], 10.5)));
   // P3 Dual Stoch MI
-  const p3pt = p3t + 10, p3ph = Math.max(18, p3h - 11), ys3 = v => p3pt + (110 - v) / 220 * p3ph;
-  out.push('<line x1="'+lp+'" y1="'+(p3t-2)+'" x2="'+(W-rp)+'" y2="'+(p3t-2)+'" stroke="#e2e8f0" stroke-width="0.7"/>');
-  out.push('<line x1="'+lp+'" y1="'+ys3(0).toFixed(1)+'" x2="'+(W-rp)+'" y2="'+ys3(0).toFixed(1)+'" stroke="#94a3b8" stroke-width="0.6"/>');
+  const p3pt = p3t + 10, p3ph = Math.max(16, p3h - 12), ys3 = v => p3pt + (110 - v) / 220 * p3ph;
+  out.push('<rect x="'+lp+'" y="'+ys3(40).toFixed(1)+'" width="'+(plotR-lp)+'" height="'+(ys3(-40)-ys3(40)).toFixed(1)+'" fill="rgba(37,99,235,0.035)"/>');
+  out.push('<line x1="'+lp+'" y1="'+ys3(40).toFixed(1)+'" x2="'+plotR+'" y2="'+ys3(40).toFixed(1)+'" stroke="#059669" stroke-opacity="0.45" stroke-dasharray="2,2" stroke-width="0.6"/>');
+  out.push('<line x1="'+lp+'" y1="'+ys3(0).toFixed(1)+'" x2="'+plotR+'" y2="'+ys3(0).toFixed(1)+'" stroke="#94a3b8" stroke-width="0.6"/>');
+  out.push('<line x1="'+lp+'" y1="'+ys3(-40).toFixed(1)+'" x2="'+plotR+'" y2="'+ys3(-40).toFixed(1)+'" stroke="#e11d48" stroke-opacity="0.45" stroke-dasharray="2,2" stroke-width="0.6"/>');
+  const pk = (smiMode === "Smooth (55,21,21)") ? 15 : 13, y40 = ys3(40), ym40 = ys3(-40);
+  let hp = [], lp2 = [];
+  for (let i = 0; i < n; i++) {
+    const v = b[i][pk]; if (v === null) continue; const x = cx(i);
+    if (v > 40) hp.push(x.toFixed(1)+","+ys3(v).toFixed(1));
+    else if (hp.length) { out.push('<polygon points="'+hp[0].split(",")[0]+','+y40.toFixed(1)+' '+hp.join(" ")+' '+hp[hp.length-1].split(",")[0]+','+y40.toFixed(1)+'" fill="url(#'+uid+'g)"/>'); hp = []; }
+    if (v < -40) lp2.push(x.toFixed(1)+","+ys3(v).toFixed(1));
+    else if (lp2.length) { out.push('<polygon points="'+lp2[0].split(",")[0]+','+ym40.toFixed(1)+' '+lp2.join(" ")+' '+lp2[lp2.length-1].split(",")[0]+','+ym40.toFixed(1)+'" fill="url(#'+uid+'r)"/>'); lp2 = []; }
+  }
+  if (hp.length) out.push('<polygon points="'+hp[0].split(",")[0]+','+y40.toFixed(1)+' '+hp.join(" ")+' '+hp[hp.length-1].split(",")[0]+','+y40.toFixed(1)+'" fill="url(#'+uid+'g)"/>');
+  if (lp2.length) out.push('<polygon points="'+lp2[0].split(",")[0]+','+ym40.toFixed(1)+' '+lp2.join(" ")+' '+lp2[lp2.length-1].split(",")[0]+','+ym40.toFixed(1)+'" fill="url(#'+uid+'r)"/>');
+  const p3pl = [];
   if (smiMode !== "Smooth (55,21,21)") {
-    out.push('<path d="'+pth(13,ys3)+'" fill="none" stroke="#0284c7" stroke-width="1.1"/>');
-    out.push('<path d="'+pth(14,ys3)+'" fill="none" stroke="#f59e0b" stroke-width="0.95"/>');
+    out.push('<path d="'+pth(13,ys3)+'" fill="none" stroke="#0284c7" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>');
+    out.push('<path d="'+pth(14,ys3)+'" fill="none" stroke="#f59e0b" stroke-width="0.95" stroke-linejoin="round" stroke-linecap="round"/>');
+    if (ch.smi_f !== null && ch.smi_f !== undefined) p3pl.push([Math.max(p3t+7, Math.min(p3t+p3h-7, ys3(ch.smi_f))), Number(ch.smi_f).toFixed(1), "#0284c7"]);
+    if (smiMode === "Fast (21,3,3)" && ch.smi_fs !== null && ch.smi_fs !== undefined) p3pl.push([Math.max(p3t+7, Math.min(p3t+p3h-7, ys3(ch.smi_fs))), Number(ch.smi_fs).toFixed(1), "#d97706"]);
   }
   if (smiMode !== "Fast (21,3,3)") {
-    out.push('<path d="'+pth(15,ys3)+'" fill="none" stroke="#9333ea" stroke-width="1.2"/>');
-    out.push('<path d="'+pth(16,ys3)+'" fill="none" stroke="#e11d48" stroke-width="0.95"/>');
+    out.push('<path d="'+pth(15,ys3)+'" fill="none" stroke="#9333ea" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>');
+    out.push('<path d="'+pth(16,ys3)+'" fill="none" stroke="#e11d48" stroke-width="0.95" stroke-linejoin="round" stroke-linecap="round"/>');
+    if (ch.smi_s !== null && ch.smi_s !== undefined) p3pl.push([Math.max(p3t+7, Math.min(p3t+p3h-7, ys3(ch.smi_s))), Number(ch.smi_s).toFixed(1), "#9333ea"]);
+    if (smiMode === "Smooth (55,21,21)" && ch.smi_ss !== null && ch.smi_ss !== undefined) p3pl.push([Math.max(p3t+7, Math.min(p3t+p3h-7, ys3(ch.smi_ss))), Number(ch.smi_ss).toFixed(1), "#e11d48"]);
   }
+  deov(p3pl, 11).forEach(q => out.push(pill(q[0], q[1], q[2], 10.5)));
   const _sfl = (typeof SMI_FAST_LBL !== "undefined" && SMI_FAST_LBL) ? "("+SMI_FAST_LBL+")" : "";
   const _ssl = (typeof SMI_SMOOTH_LBL !== "undefined" && SMI_SMOOTH_LBL) ? "("+SMI_SMOOTH_LBL+")" : "";
-  out.push('<text x="'+(lp+2)+'" y="'+(p3t+7)+'" font-size="7.5" font-weight="800" fill="#0f172a">SMI F'+_sfl+':<tspan fill="#0284c7">'+(ch.smi_f??'-')+'</tspan> S'+_ssl+':<tspan fill="#9333ea">'+(ch.smi_s??'-')+'</tspan></text>');
+  out.push('<rect x="'+(lp+1)+'" y="'+p3t+'" width="155" height="9.5" rx="2" fill="rgba(255,255,255,0.9)"/>');
+  out.push('<text x="'+(lp+3)+'" y="'+(p3t+7.2)+'" font-size="6.9" font-weight="800" fill="#0f172a">SMI F'+_sfl+':<tspan fill="#0284c7">'+(ch.smi_f??'-')+'</tspan> S'+_ssl+':<tspan fill="#9333ea">'+(ch.smi_s??'-')+'</tspan></text>');
   // P4 CRS
-  const p4pt = p4t + 11, p4ph = Math.max(18, p4h - 11);
-  out.push('<line x1="'+lp+'" y1="'+(p4t-2)+'" x2="'+(W-rp)+'" y2="'+(p4t-2)+'" stroke="#e2e8f0" stroke-width="0.7"/>');
+  const p4pt = p4t + 10, p4ph = Math.max(15, p4h - 12);
   let rMn = Infinity, rMx = -Infinity;
   for (const r of b) for (const k of [17,18]) if (r[k] !== null) { if (r[k] < rMn) rMn = r[k]; if (r[k] > rMx) rMx = r[k]; }
   if (isFinite(rMn) && rMx > rMn) {
-    const rpd = (rMx - rMn) * 0.14; rMn -= rpd; rMx += rpd;
+    const rpd = (rMx - rMn) * 0.16; rMn -= rpd; rMx += rpd;
     const ys4 = v => p4pt + (rMx - v) / (rMx - rMn) * p4ph;
-    out.push('<path d="'+pth(18,ys4)+'" fill="none" stroke="#2962FF" stroke-width="1.0"/>');
-    out.push('<path d="'+pth(17,ys4)+'" fill="none" stroke="#0f172a" stroke-width="1.15"/>');
+    for (let i = 0; i < n - 1; i++) {
+      const a1=b[i][17], b1=b[i][18], a2=b[i+1][17], b2=b[i+1][18];
+      if (a1!==null && b1!==null && a2!==null && b2!==null) {
+        out.push('<polygon points="'+cx(i).toFixed(1)+','+ys4(a1).toFixed(1)+' '+cx(i+1).toFixed(1)+','+ys4(a2).toFixed(1)+' '+cx(i+1).toFixed(1)+','+ys4(b2).toFixed(1)+' '+cx(i).toFixed(1)+','+ys4(b1).toFixed(1)+'" fill="'+(a1>=b1?"rgba(8,153,129,0.22)":"rgba(242,54,69,0.18)")+'"/>');
+      }
+    }
+    out.push('<path d="'+pth(18,ys4)+'" fill="none" stroke="#2563eb" stroke-width="1.05" stroke-linejoin="round" stroke-linecap="round"/>');
+    out.push('<path d="'+pth(17,ys4)+'" fill="none" stroke="#0f172a" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"/>');
+    const p4pl = [];
+    if (ch.crs !== null && ch.crs !== undefined) p4pl.push([Math.max(p4t+7, Math.min(p4t+p4h-7, ys4(ch.crs))), Number(ch.crs).toFixed(3), "#0f172a"]);
+    if (ch.crs_ma !== null && ch.crs_ma !== undefined) p4pl.push([Math.max(p4t+7, Math.min(p4t+p4h-7, ys4(ch.crs_ma))), Number(ch.crs_ma).toFixed(3), "#2563eb"]);
+    deov(p4pl, 11).forEach(q => out.push(pill(q[0], q[1], q[2], 10.5)));
   }
-  out.push('<text x="'+(lp+2)+'" y="'+(p4t+7)+'" font-size="7.5" font-weight="800" fill="#0f172a">CRS50 <tspan fill="#0f172a">'+(ch.crs??'-')+'</tspan></text>');
+  out.push('<rect x="'+(lp+1)+'" y="'+p4t+'" width="120" height="9.5" rx="2" fill="rgba(255,255,255,0.9)"/>');
+  out.push('<text x="'+(lp+3)+'" y="'+(p4t+7.2)+'" font-size="6.9" font-weight="800" fill="#0f172a">CRS50 <tspan fill="#0f172a">'+(ch.crs??'-')+'</tspan> · <tspan fill="#2563eb">'+(ch.crs_ma??'-')+'</tspan></text>');
   const tk = Math.max(1, Math.floor(n / 6));
   for (let i = 0; i < n; i += tk) {
-    out.push('<text x="'+cx(i).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle" font-size="7.4" fill="#64748b">'+esc(b[i][0])+'</text>');
-  }
-  if ((n - 1) % tk > Math.floor(tk * 0.55)) {
-    out.push('<text x="'+cx(n-1).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle" font-size="7.4" fill="#64748b">'+esc(b[n-1][0])+'</text>');
+    out.push('<text x="'+cx(i).toFixed(1)+'" y="'+(H-5)+'" text-anchor="middle" font-size="7.1" font-weight="'+(dayBreaks.has(i)?'800':'500')+'" fill="'+(dayBreaks.has(i)?'#0f172a':'#64748b')+'">'+esc(b[i][0])+'</text>');
   }
   out.push('</svg>');
   return out.join("");
@@ -1354,8 +2056,8 @@ body{{margin:0;background:transparent;color:#0f172a;}}
 .card{{display:block;text-decoration:none;background:#fff;border:1px solid #e2e8f0;border-radius:11px;padding:10px 11px;margin-bottom:9px;box-shadow:0 2px 5px rgba(15,23,42,0.04);transition:border-color .12s,box-shadow .12s,transform .12s;cursor:pointer;}}
 .card:hover{{border-color:#0284c7;box-shadow:0 6px 16px rgba(2,132,199,0.13);transform:translateY(-1px);}}
 .top{{display:flex;justify-content:space-between;align-items:baseline;gap:6px;}}
-.sym{{font-size:13.2px;font-weight:900;color:#0f172a;}}
-.tag{{font-size:9.3px;font-weight:900;padding:1.5px 6px;border-radius:999px;white-space:nowrap;}}
+.sym{{font-size:12.6px;font-weight:900;color:#0f172a;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}}
+.tag{{font-size:9.0px;font-weight:900;padding:1.5px 6px;border-radius:999px;white-space:nowrap;flex-shrink:0;}}
 .pr{{display:flex;justify-content:space-between;font-size:11.6px;color:#334155;font-weight:700;margin:3px 0 5px;font-variant-numeric:tabular-nums;}}
 .lamps{{display:flex;gap:3.5px;margin-top:6px;flex-wrap:wrap;}}
 .lp{{font-size:9.2px;font-weight:800;padding:1.5px 5px;border-radius:4px;border:1px solid #e2e8f0;background:#f8fafc;color:#94a3b8;}}
@@ -2223,7 +2925,7 @@ el.addEventListener("dblclick", e => {{ e.preventDefault(); openTV(); }});
 let lt = 0;
 el.addEventListener("touchend", e => {{ const n = Date.now(); if (n - lt < 380) {{ e.preventDefault(); openTV(); lt = 0; }} else {{ lt = n; }} }});
 </script></body></html>"""
-                components.html(_wb_hdr_html, height=44, scrolling=False)
+                components.html(_wb_hdr_html, height=62, scrolling=False)
 
             wc, wbp = st.columns([2.95, 1.05], gap="medium")
             with wc:
@@ -2242,48 +2944,19 @@ el.addEventListener("touchend", e => {{ const n = Date.now(); if (n - lt < 380) 
                         candle_map.get(pick), b_ts, b_cl, tf_label=scan_tf,
                         bb_len=cfg["bb_len"], bb_ma_type=cfg["bb_ma_type"],
                         bb_outer_mult=cfg["bb_outer_mult"], bb_inner_mult=cfg["bb_inner_mult"],
-                        smi_fast=smi_fast, smi_smooth=smi_smooth, max_bars=90,
+                        smi_fast=smi_fast, smi_smooth=smi_smooth, max_bars=260,
                     )
                     if len(_wb_cache) > 80:
                         _wb_cache.clear()
                     _wb_cache[_wb_key] = payload
-                _wb_svg = _build_4pane_svg(payload, smi_mode=smi_mode, width=920, height=580, show_struct=cfg["show_struct_hover"], show_bb_fill=cfg["show_bb_fill_hover"], smi_fast=smi_fast, smi_smooth=smi_smooth)
-                _wb_chart_html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-*{{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;}}
-body{{margin:0;padding:0 0 4px;background:transparent;}}
-.wb-wrap{{cursor:pointer;user-select:none;-webkit-user-select:none;}}
-.note{{text-align:right;font-size:12px;color:#475569;margin-top:7px;padding-right:4px;cursor:pointer;user-select:none;}}
-.note b{{color:#0284c7;}}
-</style></head><body>
-<div id="wb-chart" class="wb-wrap" title="Double-click to open {html_lib.escape(pick)} in TradingView">{_wb_svg}</div>
-<div id="wb-note" class="note" title="Double-click to open {html_lib.escape(pick)} in TradingView">Double-click chart or name to open <b>{html_lib.escape(pick)}</b> in TradingView ↗</div>
-<script>
-const URL_TV = {json.dumps(wb_tv_url)};
-const openTV = () => {{ const w = (() => {{ try {{ return window.parent || window; }} catch (e) {{ return window; }} }})(); w.open(URL_TV, "_blank", "noopener"); }};
-["wb-chart", "wb-note"].forEach(id => {{
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.addEventListener("dblclick", e => {{ e.preventDefault(); openTV(); }});
-  let lt = 0;
-  el.addEventListener("touchend", e => {{ const n = Date.now(); if (n - lt < 380) {{ e.preventDefault(); openTV(); lt = 0; }} else {{ lt = n; }} }});
-}});
-const fitFrame = () => {{
-  try {{
-    const fe = window.frameElement;
-    if (!fe) return;
-    const h = Math.ceil(document.body.getBoundingClientRect().height) + 6;
-    if (h > 100) fe.style.height = h + "px";
-  }} catch (e) {{}}
-}};
-window.addEventListener("load", fitFrame);
-window.addEventListener("resize", fitFrame);
-if (typeof ResizeObserver !== "undefined") {{
-  new ResizeObserver(fitFrame).observe(document.body);
-}}
-setTimeout(fitFrame, 60);
-setTimeout(fitFrame, 250);
-</script></body></html>"""
-                components.html(_wb_chart_html, height=700, scrolling=False)
+                _wb_chart_html = _build_wb_lwc_html(
+                    pick, payload, wb_tv_url,
+                    smi_mode=smi_mode,
+                    show_struct=cfg["show_struct_hover"],
+                    show_bb_fill=cfg["show_bb_fill_hover"],
+                    smi_fast=smi_fast, smi_smooth=smi_smooth,
+                )
+                components.html(_wb_chart_html, height=682, scrolling=False)
 
             with wbp:
                 _f = lambda x: f"{float(x):,.2f}" if (x is not None and pd.notna(x)) else "—"

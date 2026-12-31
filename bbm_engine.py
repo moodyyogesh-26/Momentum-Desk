@@ -885,9 +885,17 @@ def build_workbench_chart_data(
         tr_arr[i] = tr
 
     bars = []
+    times = []
+    prev_ep = -1
     for i in range(start, n):
         t = ts_l[i]
         ti = t.tz_convert(IST) if t.tzinfo else t.tz_localize(IST)
+        # Shift UTC epoch by +5:30 (+19800s) so TradingView lightweight-charts displays exact IST hours
+        ep = int(ti.timestamp()) + 19800
+        if ep <= prev_ep:
+            ep = prev_ep + 1
+        prev_ep = ep
+        times.append(ep)
         lbl = ti.strftime("%d/%m") if str(tf_label).upper() == "D" else ti.strftime("%H:%M")
         bars.append([
             lbl, _sf(o[i]), _sf(h[i]), _sf(l[i]), _sf(c[i]),          # 0..4
@@ -912,7 +920,7 @@ def build_workbench_chart_data(
         "msh_line": _sf(st_info["nearest_msh"]),
         "msl_line": _sf(st_info["nearest_msl"]),
         "ph": _sf(plvl.get("ph")), "pl": _sf(plvl.get("pl")),
-        "bars": bars, "pins": pins,
+        "bars": bars, "times": times, "pins": pins,
     }
 
 
