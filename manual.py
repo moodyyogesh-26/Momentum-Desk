@@ -551,7 +551,7 @@ code { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 5px; border-
   <!-- SECTION 7: 4 LANES & CARD ANATOMY -->
   <div class="sec" id="s-lanes">
     <div class="sec-h"><h2><span class="num">7</span> Signal Desk: 4 Market-Phase Lanes &amp; Card Anatomy</h2><span class="sec-tag">Visual Board</span></div>
-    <p class="lead">Every stock naturally cycles through these 4 lanes. <b>Left-click</b> any card to open it in <b>Chart Workbench</b>, <b>right-click</b> for TradingView &amp; Copy options, or <b>hover any card</b> to pop up its instant <b>4-Pane Light Chart</b>.</p>
+    <p class="lead">Every stock naturally cycles through these 4 lanes. <b>Double-click</b> (or double-tap) any card to open it in <b>Chart Workbench</b>, <b>right-click</b> (or long-press) for TradingView &amp; Copy options, or <b>hover / tap</b> to pop up its instant <b>4-Pane Light Chart</b>.</p>
     <div class="diag">
       <svg viewBox="0 0 920 112">
         <defs>
@@ -619,7 +619,7 @@ code { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 5px; border-
         <!-- Callout lines LEFT -->
         <line x1="210" y1="45" x2="290" y2="45" stroke="#0284c7" stroke-width="1.3"/>
         <text x="204" y="42" text-anchor="end" font-size="10.2" font-weight="900" fill="#0f172a">Symbol (hover for chart!)</text>
-        <text x="204" y="55" text-anchor="end" font-size="9.2" fill="#64748b">Click: Workbench · Right-click: TV</text>
+        <text x="204" y="55" text-anchor="end" font-size="9.2" fill="#64748b">Dbl-click: Workbench · Tap: Preview</text>
 
         <line x1="210" y1="98" x2="310" y2="98" stroke="#7c3aed" stroke-width="1.3"/>
         <text x="204" y="95" text-anchor="end" font-size="10.2" font-weight="900" fill="#0f172a">Live BBM Track</text>
@@ -737,7 +737,7 @@ code { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 5px; border-
   <div class="sec" id="s-tabs">
     <div class="sec-h"><h2><span class="num">11</span> What Each Tab Does</h2><span class="sec-tag">Site Map</span></div>
     <div class="g3">
-      <div class="box em"><b>🧭 Signal Desk</b>Your visual home base. Regime Funnel bar + 4-Lane Kanban Board. <b>Hover</b> for a 4-Pane Chart; <b>click</b> for Workbench; <b>right-click</b> for TradingView &amp; Copy.</div>
+      <div class="box em"><b>🧭 Signal Desk</b>Your visual home base. Regime Funnel bar + 4-Lane Kanban Board. <b>Hover / tap</b> for a 4-Pane Chart; <b>double-click</b> for Workbench; <b>right-click</b> for TradingView &amp; Copy.</div>
       <div class="box"><b>⚡ Dual-Band Matrix</b>Full-universe table with spatial BBM tracks, 9 full-width filter pills, Dual SMI columns, CSV export, and <b>hover charts on every row</b>.</div>
       <div class="box vi"><b>🎯 Coil &amp; Structure Lab</b>Scatter map highlighting ultra-tight <code>MSH ↔ MSL</code> squeeze boxes + hoverable Trigger Watchlist sorted by tightest <code>Box%</code>.</div>
       <div class="box"><b>🔬 Chart Workbench</b>Full-width crisp 4-Pane SVG terminal + <b>Trade Blueprint</b> (Trigger / Basis Stop / Outer Target / R:R) + full Indicator Stack checklist.</div>

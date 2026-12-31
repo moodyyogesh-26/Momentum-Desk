@@ -23,7 +23,7 @@ A fast, light-mode multi-asset **BB Momentum (BBM) + MSH/MSL Structure + Strengt
 - **🔬 Chart Workbench**: Full-width Light 4-pane SVG chart (unified live Price Line + pill, toggleable `MSH`/`MSL` pivot badges & optional 3-zone BB cloud fill) alongside the **Trade Blueprint** and **Indicator Stack**.
 - **📊 Options Deck**: On-demand Spot-to-Option conviction matrix pairing F&O underlyings with Near/Next month ATM `CE` & `PE` contracts (`DOUBLE CONFIRMED` filter) and hover charts.
 - **📘 Guide**: 13-section illustrated visual manual with searchable A–Z glossary and navigation toolbar.
-- **Click Workflow**: **Left-click** any card or row to open it straight inside **Chart Workbench**; **right-click** for **Open in Chart Workbench**, **Open in TradingView**, **Copy Symbol**, and **Copy `NSE:SYMBOL`**.
+- **Click & Touch Workflow**: **Double-click** (or double-tap) any card on **Signal Desk** or any **Symbol** cell on the table tabs to open it inside **Chart Workbench**. **Hover** (desktop) or **single-tap** (mobile/tablet) opens a responsive 4-pane preview chart with **Workbench**, **TradingView**, and **Copy** actions. **Right-click** (or long-press) opens the context menu (**Open in Chart Workbench**, **Open in TradingView**, **Copy Symbol**, **Copy `NSE:SYMBOL`**). All other table columns remain natively selectable.
 
 ## Run Locally
 ```bash

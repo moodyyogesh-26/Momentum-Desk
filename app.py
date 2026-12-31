@@ -522,8 +522,7 @@ def _build_coil_scatter_svg(df: pd.DataFrame) -> str:
                 placed.append(bx)
                 lx, ly = tx, ty
                 break
-        tip = f"{sym} | Box {bt:.2f}% | BB%ile {r['bw_rank']:.0f}% | Pos {r['box_pos']:.0f}% | {r['Tag']}"
-        out.append(f'<g><title>{html_lib.escape(tip)}</title><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad}" fill="{col}" fill-opacity="0.86" stroke="#ffffff" stroke-width="1.3"/>')
+        out.append(f'<g class="cnode" data-sym="{html_lib.escape(sym)}"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad}" fill="{col}" fill-opacity="0.88" stroke="#ffffff" stroke-width="1.3"/>')
         out.append(f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="middle" font-size="8.7" font-weight="800" fill="#0f172a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke">{html_lib.escape(sym)}</text></g>')
     out.append("</svg>")
     return "".join(out)
@@ -727,13 +726,28 @@ pSt.textContent = `
 #bbm-dk-pop, #bbm-dk-pop *, #bbm-dk-ctx, #bbm-dk-ctx *, #bbm-dk-toast { box-sizing:border-box; font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif; }
 #bbm-dk-pop {
   display:none; position:fixed; z-index:2147483000; pointer-events:none;
+  width:min(562px, calc(100vw - 18px)); max-height:calc(100vh - 20px); overflow:auto;
   background:#ffffff; border:1px solid #cbd5e1; border-radius:13px;
   box-shadow:0 20px 46px rgba(15,23,42,0.22); padding:10px 11px; color:#0f172a;
 }
-#bbm-dk-pop .h { display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:6px; font-size:12px; }
+#bbm-dk-pop.pinned { pointer-events:auto; }
+#bbm-dk-pop .h { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:6px; font-size:12px; flex-wrap:wrap; }
+#bbm-dk-pop .hr { display:flex; align-items:center; gap:6px; }
+#bbm-dk-pop .xbtn {
+  border:1px solid #e2e8f0; background:#f8fafc; color:#475569; border-radius:6px;
+  width:24px; height:24px; line-height:20px; font-size:13px; font-weight:800; cursor:pointer; padding:0;
+}
+#bbm-dk-pop .xbtn:hover { background:#fee2e2; color:#b91c1c; border-color:#fecaca; }
 #bbm-dk-pop .t { font-weight:900; color:#0f172a; }
 #bbm-dk-pop .m { font-size:10.5px; font-weight:700; color:#475569; }
-#bbm-dk-pop .f { font-size:10.2px; color:#64748b; margin-top:5px; display:flex; justify-content:space-between; gap:12px; }
+#bbm-dk-pop .f { font-size:10.2px; color:#64748b; margin-top:5px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; }
+#bbm-dk-pop .acts { display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; }
+#bbm-dk-pop .abtn {
+  flex:1 1 auto; min-width:92px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a;
+  border-radius:8px; padding:7px 9px; font-size:11.5px; font-weight:800; cursor:pointer; text-align:center;
+}
+#bbm-dk-pop .abtn.p { background:#0284c7; border-color:#0284c7; color:#ffffff; }
+#bbm-dk-pop .abtn:active { transform:scale(0.98); }
 #bbm-dk-ctx {
   display:none; position:fixed; z-index:2147483100; min-width:218px;
   background:#ffffff; border:1px solid #cbd5e1; border-radius:11px;
@@ -763,11 +777,21 @@ let toast = pDoc.getElementById("bbm-dk-toast");
 if (!toast) { toast = pDoc.createElement("div"); toast.id = "bbm-dk-toast"; pDoc.body.appendChild(toast); }
 if (!pWin.__bbmDkGlobal) {
   pWin.__bbmDkGlobal = true;
-  pDoc.addEventListener("scroll", () => { pop.style.display = "none"; ctx.style.display = "none"; }, true);
-  pDoc.addEventListener("mousedown", (e) => { if (!ctx.contains(e.target)) ctx.style.display = "none"; }, true);
-  pDoc.addEventListener("keydown", (e) => { if (e.key === "Escape") { pop.style.display = "none"; ctx.style.display = "none"; } }, true);
+  pDoc.addEventListener("scroll", (e) => {
+    if (pop.classList.contains("pinned") && pop.contains(e.target)) return;
+    pop.style.display = "none"; pop.classList.remove("pinned"); ctx.style.display = "none";
+  }, true);
+  pDoc.addEventListener("mousedown", (e) => {
+    if (!ctx.contains(e.target)) ctx.style.display = "none";
+    if (pop.classList.contains("pinned") && !pop.contains(e.target)) { pop.style.display = "none"; pop.classList.remove("pinned"); }
+  }, true);
+  pDoc.addEventListener("touchstart", (e) => {
+    if (!ctx.contains(e.target)) ctx.style.display = "none";
+    if (pop.classList.contains("pinned") && !pop.contains(e.target)) { pop.style.display = "none"; pop.classList.remove("pinned"); }
+  }, { capture: true, passive: true });
+  pDoc.addEventListener("keydown", (e) => { if (e.key === "Escape") { pop.style.display = "none"; pop.classList.remove("pinned"); ctx.style.display = "none"; } }, true);
 }
-function hideOverlays() { pop.style.display = "none"; ctx.style.display = "none"; }
+function hideOverlays() { pop.style.display = "none"; pop.classList.remove("pinned"); ctx.style.display = "none"; }
 function showToast(msg) {
   toast.textContent = msg;
   toast.style.display = "block";
@@ -942,7 +966,7 @@ function renderLight4Pane(ch, W, H, smiMode) {
   const pd = Math.max(0.01, (hi - lo) * 0.06); lo -= pd; hi += pd;
   const yp = v => p1t + (hi - v) / (hi - lo) * p1h;
   const pth = (k, fn) => { let d = ""; for (let i = 0; i < n; i++) if (b[i][k] !== null) d += (d ? "L" : "M") + cx(i).toFixed(1) + "," + fn(b[i][k]).toFixed(1); return d; };
-  const out = ['<svg width="'+W+'" height="'+H+'" style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;display:block;">'];
+  const out = ['<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;max-width:'+W+'px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;display:block;">'];
   const lastBar = b[n - 1];
   const lastC = (lastBar && lastBar[4] !== null) ? Number(lastBar[4]) : null;
   const lastO = (lastBar && lastBar[1] !== null) ? Number(lastBar[1]) : lastC;
@@ -1053,53 +1077,150 @@ function renderLight4Pane(ch, W, H, smiMode) {
   out.push('</svg>');
   return out.join("");
 }
-function showDeckPop(meta, ch, x, y) {
+function showDeckPop(meta, ch, x, y, pinned) {
   if (!meta) return;
   const tfRaw = ch && ch.tf ? String(ch.tf).trim() : "";
   const tfChip = tfRaw ? ' <span style="background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;">' + esc(tfRaw.toUpperCase() === "D" ? "1D" : (/^\d+$/.test(tfRaw) ? tfRaw + "m" : tfRaw)) + '</span>' : "";
+  const tvUrl = meta.tv_url || ("https://in.tradingview.com/chart/?symbol=NSE:" + encodeURIComponent(meta.sym));
+  const tvScrip = meta.tv || ("NSE:" + meta.sym);
+  const closeHtml = pinned ? '<button type="button" class="xbtn" data-act="close" aria-label="Close">✕</button>' : '';
+  const footHtml = pinned
+    ? '<div class="f"><span>Trigger: <b>' + esc(meta.trg) + '</b> · Stop: <b>' + esc(meta.stp) + '</b> · Target: <b>' + esc(meta.tgt) + '</b></span></div>' +
+      '<div class="acts">' +
+      '<button type="button" class="abtn p" data-act="wb">🔬 Workbench</button>' +
+      '<button type="button" class="abtn" data-act="tv">📈 TradingView</button>' +
+      '<button type="button" class="abtn" data-act="cp">📋 Copy</button>' +
+      '</div>'
+    : '<div class="f"><span>Trigger: <b>' + esc(meta.trg) + '</b> · Stop: <b>' + esc(meta.stp) + '</b> · Target: <b>' + esc(meta.tgt) + '</b></span><span>Dbl-click: Workbench · Right-click: TV / Copy</span></div>';
+  pop.classList.toggle("pinned", !!pinned);
   pop.innerHTML =
     '<div class="h"><span class="t">' + esc(meta.sym) + tfChip + ' · ' + esc(meta.ltp) + ' <span style="color:'+meta.pcol+'">'+esc(meta.pct)+'</span></span>' +
-    '<span class="m">' + esc(meta.tag) + ' · Score ' + meta.score + '</span></div>' +
+    '<span class="hr"><span class="m">' + esc(meta.tag) + ' · Score ' + meta.score + '</span>' + closeHtml + '</span></div>' +
     renderLight4Pane(ch, 540, 345, SMI_MODE) +
-    '<div class="f"><span>Trigger: <b>' + esc(meta.trg) + '</b> · Stop: <b>' + esc(meta.stp) + '</b> · Target: <b>' + esc(meta.tgt) + '</b></span><span>Click: Workbench · Right-click: TV / Copy</span></div>';
+    footHtml;
   pop.style.display = "block";
-  moveDeckPop(x, y);
+  if (pinned) {
+    centerDeckPop();
+    const xBtn = pop.querySelector('[data-act="close"]');
+    if (xBtn) xBtn.onclick = (ev) => { ev.stopPropagation(); hideOverlays(); };
+    const wBtn = pop.querySelector('[data-act="wb"]');
+    if (wBtn) wBtn.onclick = (ev) => { ev.stopPropagation(); openInWorkbench(meta.sym); };
+    const tBtn = pop.querySelector('[data-act="tv"]');
+    if (tBtn) tBtn.onclick = (ev) => { ev.stopPropagation(); hideOverlays(); pWin.open(tvUrl, "_blank", "noopener"); };
+    const cBtn = pop.querySelector('[data-act="cp"]');
+    if (cBtn) cBtn.onclick = (ev) => { ev.stopPropagation(); copyText(tvScrip, tvScrip); };
+  } else {
+    moveDeckPop(x, y);
+  }
+}
+function centerDeckPop() {
+  const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
+  const pw = pop.offsetWidth || Math.min(562, vw - 18), ph = pop.offsetHeight || 420;
+  pop.style.left = Math.max(9, Math.round((vw - pw) / 2)) + "px";
+  pop.style.top = Math.max(10, Math.round((vh - ph) / 2)) + "px";
 }
 function moveDeckPop(x, y) {
+  if (pop.classList.contains("pinned")) return;
   const pt = toP(x, y), vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
-  const pw = pop.offsetWidth || 565, ph = pop.offsetHeight || 400;
+  const pw = pop.offsetWidth || 562, ph = pop.offsetHeight || 400;
   let l = pt.x + 16; if (l + pw > vw - 10) l = Math.max(10, pt.x - pw - 16);
   let t = pt.y - ph * 0.42; if (t + ph > vh - 10) t = vh - ph - 10; if (t < 10) t = 10;
   pop.style.left = l + "px"; pop.style.top = t + "px";
 }
 function bindHover(selector) {
+  let lastTouchTs = 0;
+  let lastTapSym = "";
+  let lastTapTs = 0;
+  const isTouchDevice = () => (Date.now() - lastTouchTs) < 800;
   document.addEventListener("mousedown", (e) => {
     if (ctx.style.display === "block" && !ctx.contains(e.target)) ctx.style.display = "none";
+    if (pop.classList.contains("pinned") && !pop.contains(e.target)) {
+      const hit = e.target && e.target.closest ? e.target.closest(selector) : null;
+      if (!hit) hideOverlays();
+    }
   });
   document.querySelectorAll(selector).forEach(el => {
     const sym = el.getAttribute("data-sym") || (el.closest("[data-sym]") ? el.closest("[data-sym]").getAttribute("data-sym") : "");
     if (!sym) return;
-    el.addEventListener("mouseenter", e => { if (ctx.style.display !== "block") showDeckPop(META[sym], CHARTS[sym], e.clientX, e.clientY); });
-    el.addEventListener("mousemove", e => { if (pop.style.display === "block") moveDeckPop(e.clientX, e.clientY); });
-    el.addEventListener("mouseleave", () => { pop.style.display = "none"; });
+    // Desktop mouse hover
+    el.addEventListener("mouseenter", e => {
+      if (isTouchDevice() || ctx.style.display === "block" || pop.classList.contains("pinned")) return;
+      showDeckPop(META[sym], CHARTS[sym], e.clientX, e.clientY, false);
+    });
+    el.addEventListener("mousemove", e => {
+      if (!isTouchDevice() && pop.style.display === "block" && !pop.classList.contains("pinned")) moveDeckPop(e.clientX, e.clientY);
+    });
+    el.addEventListener("mouseleave", () => {
+      if (!pop.classList.contains("pinned")) pop.style.display = "none";
+    });
+    // Single-click blocked from opening Workbench / TradingView; double-click opens Workbench!
     el.addEventListener("click", e => {
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       e.stopPropagation();
-      openInWorkbench(sym);
     });
-    el.addEventListener("contextmenu", e => {
+    el.addEventListener("dblclick", e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       e.stopPropagation();
-      showCtxMenu(META[sym], e.clientX, e.clientY);
+      openInWorkbench(sym);
     });
     el.querySelectorAll("a").forEach(a => {
       a.addEventListener("click", e => {
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
         e.stopPropagation();
+      });
+      a.addEventListener("dblclick", e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        e.stopPropagation();
         openInWorkbench(sym);
       });
+    });
+    // Desktop right-click context menu
+    el.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      showCtxMenu(META[sym], e.clientX, e.clientY);
+    });
+    // Mobile / Tablet touch support: tap = preview chart (with Workbench/TV/Copy buttons), double-tap = Workbench, long-press = menu
+    let tx = 0, ty = 0, moved = false, longFired = false, lpTimer = null;
+    el.addEventListener("touchstart", e => {
+      lastTouchTs = Date.now();
+      const t0 = e.touches && e.touches[0];
+      if (!t0) return;
+      tx = t0.clientX; ty = t0.clientY; moved = false; longFired = false;
+      clearTimeout(lpTimer);
+      lpTimer = setTimeout(() => {
+        if (!moved) {
+          longFired = true;
+          showCtxMenu(META[sym], tx, ty);
+        }
+      }, 550);
+    }, { passive: true });
+    el.addEventListener("touchmove", e => {
+      const t0 = e.touches && e.touches[0];
+      if (!t0) return;
+      if (Math.abs(t0.clientX - tx) > 10 || Math.abs(t0.clientY - ty) > 10) {
+        moved = true;
+        clearTimeout(lpTimer);
+      }
+    }, { passive: true });
+    el.addEventListener("touchcancel", () => { clearTimeout(lpTimer); }, { passive: true });
+    el.addEventListener("touchend", e => {
+      clearTimeout(lpTimer);
+      lastTouchTs = Date.now();
+      if (moved || longFired) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (lastTapSym === sym && (now - lastTapTs) < 380) {
+        lastTapSym = ""; lastTapTs = 0;
+        openInWorkbench(sym);
+        return;
+      }
+      lastTapSym = sym; lastTapTs = now;
+      showDeckPop(META[sym], CHARTS[sym], tx, ty, true);
     });
   });
 }
@@ -1990,7 +2111,27 @@ def main() -> None:
         if df_raw.empty:
             st.markdown('<div class="dk-empty"><h3>Structure Lab needs candle data</h3><p>Connect a broker in the left sidebar (<b>»</b>).</p></div>', unsafe_allow_html=True)
         else:
-            st.markdown(_build_coil_scatter_svg(df_raw), unsafe_allow_html=True)
+            _coil_svg = _build_coil_scatter_svg(df_raw)
+            _coil_html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{{box-sizing:border-box;font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;}}
+body{{margin:0;background:transparent;color:#0f172a;}}
+.cnode{{cursor:pointer;outline:none;}}
+.cnode:hover circle{{stroke:#0f172a;stroke-width:2.3;fill-opacity:1;}}
+.cnode:hover text{{fill:#0284c7;font-size:9.5px;}}
+svg{{user-select:none;-webkit-user-select:none;touch-action:manipulation;}}
+</style></head><body>{_coil_svg}
+<script>
+const SMI_MODE = {json.dumps(smi_mode)};
+const SMI_FAST_LBL = {json.dumps(sf_lbl)};
+const SMI_SMOOTH_LBL = {json.dumps(ss_lbl)};
+const SHOW_STRUCT = {json.dumps(bool(cfg.get('show_struct_hover', True)) if cfg else True)};
+const SHOW_BB_FILL = {json.dumps(bool(cfg.get('show_bb_fill_hover', False)) if cfg else False)};
+{_HOVER_PORTAL_JS}
+const META = pWin.__bbmMeta || {{}};
+const CHARTS = pWin.__bbmCharts || {{}};
+bindHover(".cnode");
+</script></body></html>"""
+            components.html(_coil_html, height=405, scrolling=False)
             st.markdown("#### 🎯 Trigger Watchlist — Tightest `MSH ↔ MSL` Boxes & Coils")
             wl = df_raw.sort_values(["Box Tight%", "bw_rank"], ascending=[True, True], na_position="last")
             fv = lambda x: f"{float(x):,.2f}" if (x is not None and pd.notna(x)) else "—"
