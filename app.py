@@ -585,6 +585,10 @@ body{{margin:0;padding:0 0 4px;background:transparent;color:#0f172a;}}
 #tv-time-pill{{position:absolute;bottom:2px;transform:translateX(-50%);background:#0f172a;color:#ffffff;font-size:10.2px;font-weight:700;padding:2.5px 8px;border-radius:3px;white-space:nowrap;z-index:14;pointer-events:none;display:none;font-variant-numeric:tabular-nums;}}
 .pane{{position:relative;width:100%;border-bottom:1px solid #e2e8f0;}}
 .pane.last{{border-bottom:none;}}
+.pane .tv-lightweight-charts table td:last-child,
+.pane .tv-lightweight-charts table td:last-child canvas,
+#p4 .tv-lightweight-charts table tr:last-child td,
+#p4 .tv-lightweight-charts table tr:last-child canvas{{touch-action:none !important;}}
 .leg{{position:absolute;top:5px;left:8px;z-index:10;pointer-events:none;background:rgba(255,255,255,0.88);backdrop-filter:blur(2px);padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:700;color:#475569;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;}}
 .tf-chip{{background:#f1f5f9;border:1px solid #cbd5e1;color:#0f172a;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;}}
 .mom-chip{{position:absolute;top:5px;right:78px;z-index:10;display:flex;align-items:center;gap:5px;}}
@@ -695,7 +699,7 @@ const baseOpts = (el, showTime) => ({{
       return "";
     }},
   }},
-  handleScroll: {{ mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }},
+  handleScroll: {{ mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true }},
   handleScale: {{ axisPressedMouseMove: {{ time: true, price: true }}, mouseWheel: true, pinch: true }},
 }});
 
@@ -932,8 +936,9 @@ allCharts.forEach((ch, ci) => {{
     requestAnimationFrame(drawCloud);
   }});
 }});
-// Redraw BB cloud whenever user drags vertical price scale too
+// Redraw BB cloud whenever user drags vertical price scale too (mouse & touch)
 p1.addEventListener("pointermove", () => requestAnimationFrame(drawCloud));
+p1.addEventListener("touchmove", () => requestAnimationFrame(drawCloud), {{ passive: true }});
 p1.addEventListener("wheel", () => requestAnimationFrame(drawCloud), {{ passive: true }});
 
 // ---- Synced Vertical Date Line ONLY Across Inactive Panes (Horizontal Line ONLY Where Cursor Is!) ----
@@ -1545,6 +1550,10 @@ pSt.textContent = `
 #bbm-dk-pop .lwc-shell { position:relative; background:#fff; border:1px solid #d5dce6; border-radius:8px; overflow:hidden; }
 #bbm-dk-pop .lwc-pane { position:relative; width:100%; border-bottom:1px solid #e2e8f0; }
 #bbm-dk-pop .lwc-pane.last { border-bottom:none; }
+#bbm-dk-pop .lwc-pane .tv-lightweight-charts table td:last-child,
+#bbm-dk-pop .lwc-pane .tv-lightweight-charts table td:last-child canvas,
+#bbm-dk-pop .lwc-pane.last .tv-lightweight-charts table tr:last-child td,
+#bbm-dk-pop .lwc-pane.last .tv-lightweight-charts table tr:last-child canvas { touch-action:none !important; }
 #bbm-dk-pop .lwc-leg { position:absolute; top:3px; left:6px; z-index:10; pointer-events:none; background:rgba(255,255,255,0.88); padding:1px 5px; border-radius:3px; font-size:9.6px; font-weight:700; color:#475569; font-variant-numeric:tabular-nums; }
 #bbm-dk-pop .lwc-mom { position:absolute; top:3px; right:74px; z-index:10; pointer-events:none; padding:1.5px 7px; border-radius:4px; font-size:9.3px; font-weight:800; border:1px solid transparent; }
 #bbm-dk-pop .lwc-rsi { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9; pointer-events:none; background:rgba(255,255,255,0.92); border:1px solid #cbd5e1; border-radius:5px; padding:2px 7px; font-size:9.2px; font-weight:900; }
@@ -2192,10 +2201,14 @@ function ensurePopDraggable(hdr) {
 function ensurePopLwc(stageEl) {
   const LWC = pWin.LightweightCharts;
   if (!LWC) return null;
-  if (pWin.__bbmPopLwc && pWin.__bbmPopLwc.shell && stageEl.contains(pWin.__bbmPopLwc.shell)) return pWin.__bbmPopLwc;
+  if (pWin.__bbmPopLwc && pWin.__bbmPopLwc.shell && stageEl.contains(pWin.__bbmPopLwc.shell)) {
+    pWin.__bbmPopLwc.all.forEach(c => c.applyOptions({ handleScroll: { vertTouchDrag: true } }));
+    return pWin.__bbmPopLwc;
+  }
   if (pWin.__bbmPopLwc && pWin.__bbmPopLwc.shell) {
     stageEl.innerHTML = "";
     stageEl.appendChild(pWin.__bbmPopLwc.shell);
+    pWin.__bbmPopLwc.all.forEach(c => c.applyOptions({ handleScroll: { vertTouchDrag: true } }));
     return pWin.__bbmPopLwc;
   }
   const shell = pDoc.createElement("div");
@@ -2220,7 +2233,7 @@ function ensurePopLwc(stageEl) {
     crosshair: { mode: LWC.CrosshairMode.Normal, vertLine: { visible: false, labelVisible: false }, horzLine: { color: "#64748b", width: 1, style: 2, labelBackgroundColor: "#0f172a" } },
     rightPriceScale: { borderColor: "#dce3ec", minimumWidth: (pWin.innerWidth || window.innerWidth) <= 560 ? 52 : 68, scaleMargins: { top: 0.14, bottom: 0.08 } },
     timeScale: { borderColor: "#dce3ec", visible: showT, timeVisible: true, secondsVisible: false, rightOffset: 3, barSpacing: 7, minBarSpacing: 0.5 },
-    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
     handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
   });
   const c1 = LWC.createChart(p1, mkOpts(p1, false));
@@ -2320,6 +2333,7 @@ function ensurePopLwc(stageEl) {
     });
   });
   p1.addEventListener("pointermove", () => pWin.requestAnimationFrame(state.drawOv));
+  p1.addEventListener("touchmove", () => pWin.requestAnimationFrame(state.drawOv), { passive: true });
   p1.addEventListener("wheel", () => pWin.requestAnimationFrame(state.drawOv), { passive: true });
   [p1, p2, p3, p4].forEach((el, i) => el.addEventListener("pointerenter", () => { state.activePane = i; }));
   shell.addEventListener("pointerleave", () => { vxh.style.display = "none"; tp.style.display = "none"; all.forEach(o => o.clearCrosshairPosition()); state.renderLeg(state.bars.length - 1); });
