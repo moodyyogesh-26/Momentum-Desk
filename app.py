@@ -609,7 +609,9 @@ const SS_LBL = {json.dumps(ss_lbl)};
 const bars = P.bars || [];
 const rawTimes = P.times || [];
 const isDaily = String(P.tf || "").toUpperCase() === "D";
-const tfLbl = isDaily ? "1D" : (/^\\d+$/.test(String(P.tf || "")) ? P.tf + "m" : String(P.tf || ""));
+const tfStr = String(P.tf || "").trim();
+const isGe15m = !isDaily && /^\\d+$/.test(tfStr) && Number(tfStr) >= 15;
+const tfLbl = isDaily ? "1D" : (/^\\d+$/.test(tfStr) ? tfStr + "m" : tfStr);
 
 // Guarantee strictly ascending unique timestamps
 const times = [];
@@ -627,7 +629,7 @@ const baseOpts = (el, showTime) => ({{
   width: el.clientWidth || 880,
   height: el.clientHeight || 100,
   layout: {{ background: {{ type: "solid", color: "#ffffff" }}, textColor: "#475569", fontSize: 10.5, attributionLogo: showTime }},
-  grid: {{ vertLines: {{ color: "#f1f5f9" }}, horzLines: {{ color: "#f1f5f9" }} }},
+  grid: {{ vertLines: {{ color: isGe15m ? "#f4f6fa" : "#f1f5f9", style: isGe15m ? 2 : 0 }}, horzLines: {{ color: "#f1f5f9" }} }},
   crosshair: {{
     mode: LightweightCharts.CrosshairMode.Normal,
     vertLine: {{ visible: false, labelVisible: false }},
@@ -977,12 +979,70 @@ const getLast6DaysStart = () => {{
   }}
   return 0;
 }};
+// ---- Mouse-wheel zoom on Right Price Scale (all 4 panes!) ----
+const bindPriceScaleWheel = (chart, el, seriesList, defaultMargins, onRedraw) => {{
+  let pr = null;
+  const applyPr = (next) => {{
+    pr = next;
+    const fn = pr ? (() => ({{ priceRange: pr }})) : ((base) => base());
+    seriesList.forEach(s => {{ if (s) s.applyOptions({{ autoscaleInfoProvider: fn }}); }});
+    chart.priceScale("right").applyOptions({{
+      autoScale: true,
+      scaleMargins: pr ? {{ top: 0, bottom: 0 }} : defaultMargins,
+    }});
+    if (onRedraw) requestAnimationFrame(onRedraw);
+  }};
+  el.addEventListener("wheel", (e) => {{
+    const r = el.getBoundingClientRect();
+    const axisW = chart.priceScale("right").width() || 72;
+    if ((e.clientX - r.left) < (r.width - axisW)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const refS = seriesList.find(Boolean);
+    if (!refS) return;
+    const h = el.clientHeight || 100;
+    const pTop = refS.coordinateToPrice(0), pBot = refS.coordinateToPrice(h);
+    if (pTop === null || pBot === null || !isFinite(pTop) || !isFinite(pBot)) return;
+    const curMin = Math.min(pTop, pBot), curMax = Math.max(pTop, pBot), span = curMax - curMin;
+    if (!(span > 0)) return;
+    const yRel = Math.max(0, Math.min(1, (e.clientY - r.top) / h));
+    const anchor = curMax - yRel * span;
+    const factor = e.deltaY > 0 ? 1.14 : 0.87;
+    const newMin = anchor - (anchor - curMin) * factor;
+    const newMax = anchor + (curMax - anchor) * factor;
+    if (isFinite(newMin) && isFinite(newMax) && (newMax - newMin) > 1e-6) {{
+      applyPr({{ minValue: newMin, maxValue: newMax }});
+    }}
+  }}, {{ capture: true, passive: false }});
+  el.addEventListener("pointerdown", (e) => {{
+    const r = el.getBoundingClientRect();
+    const axisW = chart.priceScale("right").width() || 72;
+    if ((e.clientX - r.left) >= (r.width - axisW) && pr) {{
+      chart.priceScale("right").applyOptions({{ autoScale: false }});
+      seriesList.forEach(s => {{ if (s) s.applyOptions({{ autoscaleInfoProvider: (base) => base() }}); }});
+      pr = null;
+    }}
+  }}, {{ capture: true }});
+  el.addEventListener("dblclick", (e) => {{
+    const r = el.getBoundingClientRect();
+    const axisW = chart.priceScale("right").width() || 72;
+    if ((e.clientX - r.left) >= (r.width - axisW)) applyPr(null);
+  }}, {{ capture: true }});
+  return () => {{ if (pr !== null) applyPr(null); else chart.priceScale("right").applyOptions({{ autoScale: true, scaleMargins: defaultMargins }}); }};
+}};
+const resetPriceScales = [
+  bindPriceScaleWheel(c1, p1, [candleS, sUOut, sUIn, sBas, sLIn, sLOut], {{ top: 0.14, bottom: 0.08 }}, drawCloud),
+  bindPriceScaleWheel(c2, p2, [sSm, sMtr], {{ top: 0.16, bottom: 0.12 }}, null),
+  bindPriceScaleWheel(c3, p3, [sSmiBgPos, sSmiBgNeg, sSf, sSfSig, sSs, sSsSig], {{ top: 0.24, bottom: 0.16 }}, null),
+  bindPriceScaleWheel(c4, p4, [sCrs, sCrsMa], {{ top: 0.22, bottom: 0.20 }}, null),
+];
+
 const fitDefault = () => {{
   syncingRange = true;
   const sIdx = getLast6DaysStart();
   const rng = {{ from: sIdx - 0.5, to: bars.length + 2.0 }};
+  resetPriceScales.forEach(fn => fn());
   allCharts.forEach(ch => {{
-    ch.priceScale("right").applyOptions({{ autoScale: true }});
     ch.timeScale().setVisibleLogicalRange(rng);
   }});
   syncingRange = false;
@@ -1134,8 +1194,12 @@ def _build_4pane_svg(
     for i in range(0, n, tk):
         if i > 0 and i not in day_breaks:
             out.append(f'<line x1="{cx(i):.1f}" y1="{p1_t}" x2="{cx(i):.1f}" y2="{height-22}" stroke="#f1f5f9" stroke-width="0.9"/>')
+    _tf_s = str(ch.get("tf") or "").strip()
+    _is_ge15 = _tf_s.isdigit() and int(_tf_s) >= 15
+    _db_col = "#f1f5f9" if _is_ge15 else "#e2e8f0"
+    _db_sw = "0.75" if _is_ge15 else "1"
     for i in sorted(day_breaks):
-        out.append(f'<line x1="{cx(i)-step/2:.1f}" y1="{p1_t}" x2="{cx(i)-step/2:.1f}" y2="{height-22}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>')
+        out.append(f'<line x1="{cx(i)-step/2:.1f}" y1="{p1_t}" x2="{cx(i)-step/2:.1f}" y2="{height-22}" stroke="{_db_col}" stroke-width="{_db_sw}" stroke-dasharray="3,3"/>')
 
     # ---- PANE 1: PRICE + BB MOMENTUM ----
     _last_b = bars[-1]
@@ -1711,7 +1775,11 @@ function renderLight4Pane(ch, W, H, smiMode) {
   ];
   const dayBreaks = new Set();
   for (let i = 1; i < n; i++) if (String(b[i][0]).includes(":") && String(b[i-1][0]).includes(":") && b[i][0] < b[i-1][0]) dayBreaks.add(i);
-  dayBreaks.forEach(i => out.push('<line x1="'+(cx(i)-step/2).toFixed(1)+'" y1="'+p1t+'" x2="'+(cx(i)-step/2).toFixed(1)+'" y2="'+(H-16)+'" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2.5,2.5"/>'));
+  const _tfStr = String((ch && ch.tf) || "").trim();
+  const _isGe15 = /^\d+$/.test(_tfStr) && Number(_tfStr) >= 15;
+  const _dbCol = _isGe15 ? "#f1f5f9" : "#e2e8f0";
+  const _dbSw = _isGe15 ? "0.65" : "0.8";
+  dayBreaks.forEach(i => out.push('<line x1="'+(cx(i)-step/2).toFixed(1)+'" y1="'+p1t+'" x2="'+(cx(i)-step/2).toFixed(1)+'" y2="'+(H-16)+'" stroke="'+_dbCol+'" stroke-width="'+_dbSw+'" stroke-dasharray="2.5,2.5"/>'));
   const lastBar = b[n - 1];
   const lastC = (lastBar && lastBar[4] !== null) ? Number(lastBar[4]) : null;
   const lastO = (lastBar && lastBar[1] !== null) ? Number(lastBar[1]) : lastC;
@@ -2189,11 +2257,70 @@ function ensurePopLwc(stageEl) {
       state.syncingX = false;
     });
   });
+  // Mouse-wheel zoom on Right Price Scale (all 4 hover chart panes!)
+  const bindPopPSWheel = (chart, el, seriesList, defaultMargins, onRedraw) => {
+    let pr = null;
+    const applyPr = (next) => {
+      pr = next;
+      const fn = pr ? (() => ({ priceRange: pr })) : ((base) => base());
+      seriesList.forEach(s => { if (s) s.applyOptions({ autoscaleInfoProvider: fn }); });
+      chart.priceScale("right").applyOptions({
+        autoScale: true,
+        scaleMargins: pr ? { top: 0, bottom: 0 } : defaultMargins,
+      });
+      if (onRedraw) pWin.requestAnimationFrame(onRedraw);
+    };
+    el.addEventListener("wheel", (e) => {
+      const r = el.getBoundingClientRect();
+      const axisW = chart.priceScale("right").width() || 68;
+      if ((e.clientX - r.left) < (r.width - axisW)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancelHidePop();
+      const refS = seriesList.find(Boolean);
+      if (!refS) return;
+      const h = el.clientHeight || 80;
+      const pTop = refS.coordinateToPrice(0), pBot = refS.coordinateToPrice(h);
+      if (pTop === null || pBot === null || !isFinite(pTop) || !isFinite(pBot)) return;
+      const curMin = Math.min(pTop, pBot), curMax = Math.max(pTop, pBot), span = curMax - curMin;
+      if (!(span > 0)) return;
+      const yRel = Math.max(0, Math.min(1, (e.clientY - r.top) / h));
+      const anchor = curMax - yRel * span;
+      const factor = e.deltaY > 0 ? 1.14 : 0.87;
+      const newMin = anchor - (anchor - curMin) * factor;
+      const newMax = anchor + (curMax - anchor) * factor;
+      if (isFinite(newMin) && isFinite(newMax) && (newMax - newMin) > 1e-6) {
+        applyPr({ minValue: newMin, maxValue: newMax });
+      }
+    }, { capture: true, passive: false });
+    el.addEventListener("pointerdown", (e) => {
+      const r = el.getBoundingClientRect();
+      const axisW = chart.priceScale("right").width() || 68;
+      if ((e.clientX - r.left) >= (r.width - axisW) && pr) {
+        chart.priceScale("right").applyOptions({ autoScale: false });
+        seriesList.forEach(s => { if (s) s.applyOptions({ autoscaleInfoProvider: (base) => base() }); });
+        pr = null;
+      }
+    }, { capture: true });
+    el.addEventListener("dblclick", (e) => {
+      const r = el.getBoundingClientRect();
+      const axisW = chart.priceScale("right").width() || 68;
+      if ((e.clientX - r.left) >= (r.width - axisW)) applyPr(null);
+    }, { capture: true });
+    return () => { if (pr !== null) applyPr(null); else chart.priceScale("right").applyOptions({ autoScale: true, scaleMargins: defaultMargins }); };
+  };
+  state.resetPS = [
+    bindPopPSWheel(c1, p1, [candleS, sUOut, sUIn, sBas, sLIn, sLOut], { top: 0.14, bottom: 0.08 }, state.drawOv),
+    bindPopPSWheel(c2, p2, [sSm, sMtr], { top: 0.18, bottom: 0.14 }, null),
+    bindPopPSWheel(c3, p3, [sBgP, sBgN, sSf, sSfSig, sSs, sSsSig], { top: 0.24, bottom: 0.16 }, null),
+    bindPopPSWheel(c4, p4, [sCrs, sCrsMa], { top: 0.22, bottom: 0.20 }, null),
+  ];
   state.fit = () => {
     all.forEach((ch, i) => { const el = [p1, p2, p3, p4][i]; ch.applyOptions({ width: Math.max(260, el.clientWidth), height: el.clientHeight }); });
     state.syncingR = true;
     const rng = { from: -0.5, to: state.bars.length + 2.5 };
-    all.forEach(ch => { ch.priceScale("right").applyOptions({ autoScale: true }); ch.timeScale().setVisibleLogicalRange(rng); });
+    state.resetPS.forEach(fn => fn());
+    all.forEach(ch => { ch.timeScale().setVisibleLogicalRange(rng); });
     state.syncingR = false;
     pWin.requestAnimationFrame(state.drawOv);
   };
@@ -2210,8 +2337,12 @@ function updatePopLwc(state, ch, smiMode, showStruct, showFill, sfLbl, ssLbl) {
   }
   state.bars = b; state.times = times; state.pins = (ch && ch.pins) ? ch.pins : [];
   state.tIdx = new Map(); times.forEach((t, i) => state.tIdx.set(t, i));
-  state.isDaily = String((ch && ch.tf) || "").toUpperCase() === "D";
+  const tfStr = String((ch && ch.tf) || "").trim();
+  state.isDaily = tfStr.toUpperCase() === "D";
+  const isGe15m = !state.isDaily && /^\d+$/.test(tfStr) && Number(tfStr) >= 15;
   state.smiMode = smiMode; state.showStruct = !!showStruct; state.showFill = !!showFill; state.sfLbl = sfLbl; state.ssLbl = ssLbl;
+  const vGrid = { color: isGe15m ? "#f4f6fa" : "#f1f5f9", style: isGe15m ? 2 : 0 };
+  state.all.forEach(c => c.applyOptions({ grid: { vertLines: vGrid } }));
   state.c4.timeScale().applyOptions({ timeVisible: !state.isDaily });
   const cD=[], uO=[], uI=[], ba=[], lI=[], lO=[], smS=[], smM=[], sf=[], sfS=[], ss=[], ssS=[], cr=[], crM=[];
   for (let i = 0; i < b.length; i++) {
