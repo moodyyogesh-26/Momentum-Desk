@@ -317,6 +317,29 @@ def _inject_obsidian_css() -> None:
         line-height: 1 !important;
         border-radius: 8px !important;
     }
+    /* Responsive layout for tablets & phones */
+    [data-baseweb="tab-list"] {
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        flex-wrap: nowrap !important;
+        -webkit-overflow-scrolling: touch !important;
+        scrollbar-width: none !important;
+    }
+    [data-baseweb="tab-list"]::-webkit-scrollbar { display: none !important; }
+    @media (max-width: 900px) {
+        .block-container { padding: 2.95rem 0.75rem 1.4rem 0.75rem !important; }
+        button[data-baseweb="tab"] { padding: 0.44rem 0.72rem !important; font-size: 0.78rem !important; }
+    }
+    @media (max-width: 600px) {
+        .block-container { padding: 2.75rem 0.45rem 1.2rem 0.45rem !important; }
+        .dk-title { font-size: 0.96rem !important; }
+        .dk-sub { font-size: 0.59rem !important; }
+        .dk-pill { padding: 2.5px 7px !important; font-size: 0.64rem !important; }
+        .dk-funnel-wrap { padding: 9px 10px !important; }
+        .dk-bp { padding: 10px 11px !important; }
+        .dk-bp-v { font-size: 0.86rem !important; }
+        button[data-baseweb="tab"] { padding: 0.42rem 0.58rem !important; font-size: 0.74rem !important; }
+    }
 </style>
         """,
         unsafe_allow_html=True,
@@ -573,6 +596,13 @@ body{{margin:0;padding:0 0 4px;background:transparent;color:#0f172a;}}
 .tv-tip{{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;padding:0 3px;font-size:11.6px;color:#64748b;user-select:none;}}
 .tv-tip .lnk{{color:#475569;cursor:pointer;font-weight:600;}}
 .tv-tip .lnk b{{color:#0284c7;}}
+@media (max-width:600px){{
+  .leg{{font-size:9.3px;gap:4px;max-width:calc(100% - 130px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-wrap:nowrap;}}
+  .mom-chip{{right:58px;gap:3px;}}
+  .mom-b{{font-size:8.8px;padding:1.5px 5px;}}
+  .fit-btn{{font-size:9px;padding:2px 6px;}}
+  .tv-tip{{font-size:10.3px;gap:4px;}}
+}}
 </style></head><body>
 <div class="tv-shell" id="tv-shell">
   <div class="pane" id="p1" style="height:316px;">
@@ -637,7 +667,7 @@ const baseOpts = (el, showTime) => ({{
   }},
   rightPriceScale: {{
     borderColor: "#dce3ec",
-    minimumWidth: 72,
+    minimumWidth: (el.clientWidth || window.innerWidth) <= 560 ? 54 : 72,
     scaleMargins: {{ top: 0.14, bottom: 0.08 }},
     entireTextOnly: false,
   }},
@@ -1051,28 +1081,47 @@ const fitDefault = () => {{
 fitDefault();
 document.getElementById("fit-btn").onclick = (e) => {{ e.stopPropagation(); fitDefault(); }};
 
-// Double-click plot area (NOT price/time axes!) or note opens TradingView
+// Double-click / double-tap plot area (NOT price/time axes!) or note opens TradingView
 const openTV = () => {{ const w = (() => {{ try {{ return window.parent || window; }} catch (e) {{ return window; }} }})(); w.open(URL_TV, "_blank", "noopener"); }};
 document.getElementById("wb-note").addEventListener("dblclick", e => {{ e.preventDefault(); openTV(); }});
 let nlt = 0;
 document.getElementById("wb-note").addEventListener("touchend", e => {{ const now = Date.now(); if (now - nlt < 380) {{ e.preventDefault(); openTV(); nlt = 0; }} else {{ nlt = now; }} }});
 [p1, p2, p3, p4].forEach((el, idx) => {{
+  const inAxis = (cx, cy) => {{
+    const r = el.getBoundingClientRect();
+    const axisW = c1.priceScale("right").width() || 60;
+    return ((cx - r.left) > (r.width - axisW)) || ((idx === 3) && ((cy - r.top) > (r.height - 26)));
+  }};
   el.addEventListener("dblclick", e => {{
     if (e.target && e.target.closest && e.target.closest("button")) return;
-    const r = el.getBoundingClientRect();
-    const axisW = 72;
-    const inPriceAxis = (e.clientX - r.left) > (r.width - axisW);
-    const inTimeAxis = (idx === 3) && ((e.clientY - r.top) > (r.height - 26));
-    if (inPriceAxis || inTimeAxis) return; // let TradingView natively auto-fit the axis!
+    if (inAxis(e.clientX, e.clientY)) return; // let TradingView natively auto-fit the axis!
     openTV();
   }});
+  let tX = 0, tY = 0, tMoved = false, tLast = 0, tMulti = false;
+  el.addEventListener("touchstart", e => {{
+    if (e.touches.length !== 1) {{ tMulti = true; return; }}
+    tMulti = false; tMoved = false;
+    tX = e.touches[0].clientX; tY = e.touches[0].clientY;
+  }}, {{ passive: true }});
+  el.addEventListener("touchmove", e => {{
+    if (e.touches.length !== 1) {{ tMulti = true; return; }}
+    if (Math.abs(e.touches[0].clientX - tX) > 10 || Math.abs(e.touches[0].clientY - tY) > 10) tMoved = true;
+  }}, {{ passive: true }});
+  el.addEventListener("touchend", e => {{
+    if (tMulti || tMoved || (e.target && e.target.closest && e.target.closest("button"))) {{ tLast = 0; return; }}
+    const ct = e.changedTouches && e.changedTouches[0];
+    if (!ct || inAxis(ct.clientX, ct.clientY)) {{ tLast = 0; return; }}
+    const now = Date.now();
+    if (now - tLast < 360) {{ tLast = 0; openTV(); }} else {{ tLast = now; }}
+  }}, {{ passive: true }});
 }});
 
 // Responsive resize across phones, tablets, laptops & ultrawides
 const resizeAll = () => {{
   allCharts.forEach((ch, i) => {{
     const el = [p1, p2, p3, p4][i];
-    ch.applyOptions({{ width: Math.max(260, el.clientWidth), height: el.clientHeight }});
+    const minW = (el.clientWidth || window.innerWidth) <= 560 ? 54 : 72;
+    ch.applyOptions({{ width: Math.max(220, el.clientWidth), height: el.clientHeight, rightPriceScale: {{ minimumWidth: minW }} }});
   }});
   requestAnimationFrame(drawCloud);
 }};
@@ -1456,7 +1505,7 @@ pSt.textContent = `
 #bbm-dk-pop, #bbm-dk-pop *, #bbm-dk-ctx, #bbm-dk-ctx *, #bbm-dk-toast { box-sizing:border-box; font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif; }
 #bbm-dk-pop {
   display:none; position:fixed; z-index:2147483000; pointer-events:auto;
-  width:min(760px, calc(100vw - 20px)); max-height:calc(100vh - 14px); overflow:visible;
+  width:min(760px, calc(100vw - 16px)); max-height:calc(100vh - 12px); max-height:calc(100dvh - 12px); overflow:visible;
   background:#ffffff; border:1px solid #cbd5e1; border-radius:13px;
   box-shadow:0 24px 56px rgba(15,23,42,0.26); padding:9px 11px; color:#0f172a;
 }
@@ -1532,6 +1581,23 @@ pSt.textContent = `
   border-radius:999px; font-size:12px; font-weight:700; box-shadow:0 10px 26px rgba(15,23,42,0.28);
   pointer-events:none;
 }
+@media (pointer: coarse) {
+  #bbm-dk-pop .rz-n, #bbm-dk-pop .rz-s { height:15px; }
+  #bbm-dk-pop .rz-e, #bbm-dk-pop .rz-w { width:15px; }
+  #bbm-dk-pop .rz-nw, #bbm-dk-pop .rz-ne, #bbm-dk-pop .rz-sw, #bbm-dk-pop .rz-se { width:26px; height:26px; }
+  #bbm-dk-pop .xbtn { width:30px; height:30px; font-size:14px; }
+  #bbm-dk-pop .pfit { padding:4px 10px; font-size:10.5px; }
+  #bbm-dk-pop .abtn { padding:9px 10px; font-size:12px; }
+}
+@media (max-width: 600px) {
+  #bbm-dk-pop { padding:7px 8px; border-radius:11px; }
+  #bbm-dk-pop .h { font-size:11px; gap:4px; }
+  #bbm-dk-pop .m { font-size:9.5px; }
+  #bbm-dk-pop .lwc-leg { font-size:8.8px; max-width:calc(100% - 118px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #bbm-dk-pop .lwc-mom { right:56px; font-size:8.4px; padding:1px 5px; }
+  #bbm-dk-pop .f { font-size:9.4px; gap:4px; }
+  #bbm-dk-pop .abtn { min-width:74px; padding:8px 6px; font-size:11px; }
+}
 `;
 let pop = pDoc.getElementById("bbm-dk-pop");
 if (!pop) { pop = pDoc.createElement("div"); pop.id = "bbm-dk-pop"; pDoc.body.appendChild(pop); }
@@ -1581,6 +1647,23 @@ if (!pWin.__bbmDkGlobal) {
       if (_c) _c.style.display = "none";
     }
   }, true);
+  const clampOnResize = () => {
+    const _p = pDoc.getElementById("bbm-dk-pop");
+    if (!_p || _p.style.display === "none") return;
+    const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
+    const curW = _p.offsetWidth || Math.min(760, vw - 16), curH = _p.offsetHeight || Math.min(600, vh - 14);
+    const sz = (typeof applyPopDimensions === "function") ? applyPopDimensions(Math.min(curW, vw - 12), Math.min(curH, vh - 12)) : { w: curW, h: curH };
+    const r = _p.getBoundingClientRect();
+    if (_p.classList.contains("pinned")) {
+      _p.style.left = Math.max(6, Math.min(vw - sz.w - 6, Math.round((vw - sz.w) / 2))) + "px";
+      _p.style.top = Math.max(6, Math.min(vh - sz.h - 6, Math.round((vh - sz.h) / 2))) + "px";
+    } else {
+      _p.style.left = Math.max(6, Math.min(vw - sz.w - 6, Math.round(r.left))) + "px";
+      _p.style.top = Math.max(6, Math.min(vh - Math.min(sz.h, 80) - 6, Math.round(r.top))) + "px";
+    }
+  };
+  pWin.addEventListener("resize", clampOnResize);
+  pWin.addEventListener("orientationchange", () => pWin.setTimeout(clampOnResize, 120));
 }
 function hideOverlays() { pop.style.display = "none"; pop.classList.remove("pinned"); ctx.style.display = "none"; }
 function showToast(msg) {
@@ -1974,23 +2057,25 @@ function loadSavedPopSize() {
 }
 function applyPopDimensions(w, h) {
   const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
-  const fw = Math.max(Math.min(420, vw - 16), Math.min(vw - 12, Math.round(w)));
-  const fh = Math.max(Math.min(340, vh - 16), Math.min(vh - 12, Math.round(h)));
+  const fw = Math.max(Math.min(340, vw - 12), Math.min(vw - 12, Math.round(w)));
+  const fh = Math.max(Math.min(300, vh - 12), Math.min(vh - 12, Math.round(h)));
   pop.style.width = fw + "px";
   pop.style.height = fh + "px";
   const hdr = pop.querySelector("#bbm-pop-hdr"), ftr = pop.querySelector("#bbm-pop-ftr");
-  const chromeH = (hdr ? hdr.offsetHeight : 32) + (ftr ? ftr.offsetHeight : 22) + 34;
-  const stageH = Math.max(220, fh - chromeH);
-  // Exact inner chart width = popup width - (11px*2 padding + 1px*2 pop border + 1px*2 shell border = 26px)
-  const chartW = Math.max(260, fw - 26);
+  const chromeH = (hdr ? hdr.offsetHeight : 32) + (ftr ? ftr.offsetHeight : 22) + (vw <= 600 ? 24 : 30);
+  const stageH = Math.max(170, fh - chromeH);
+  // Exact inner chart width = popup width - (horizontal padding + pop border + shell border)
+  const padX = vw <= 600 ? 20 : 26;
+  const chartW = Math.max(220, fw - padX);
+  const minAxisW = vw <= 560 ? 52 : 68;
   const st = pWin.__bbmPopLwc;
   if (st && st.shell) {
     st.shell.style.width = chartW + "px";
-    const h1 = Math.round(stageH * 0.49), h2 = Math.round(stageH * 0.16), h3 = Math.round(stageH * 0.16), h4 = Math.max(66, stageH - h1 - h2 - h3);
+    const h1 = Math.round(stageH * 0.49), h2 = Math.round(stageH * 0.16), h3 = Math.round(stageH * 0.16), h4 = Math.max(46, stageH - h1 - h2 - h3);
     const hs = [h1, h2, h3, h4];
     const ps = [st.p1, st.p2, st.p3, st.p4];
     ps.forEach((el, i) => { el.style.height = hs[i] + "px"; });
-    st.all.forEach((ch, i) => { ch.applyOptions({ width: chartW, height: hs[i] }); });
+    st.all.forEach((ch, i) => { ch.applyOptions({ width: chartW, height: hs[i], rightPriceScale: { minimumWidth: minAxisW } }); });
     pWin.requestAnimationFrame(st.drawOv);
   }
   return { w: fw, h: fh };
@@ -2129,11 +2214,11 @@ function ensurePopLwc(stageEl) {
   const momEl = shell.querySelector(".lwc-mom"), rsiEl = shell.querySelector(".lwc-rsi");
   const vxh = shell.querySelector(".lwc-vxh"), tp = shell.querySelector(".lwc-tp");
   const mkOpts = (el, showT) => ({
-    width: Math.max(280, el.clientWidth || 720), height: el.clientHeight || 80,
+    width: Math.max(220, el.clientWidth || Math.min(720, (pWin.innerWidth || window.innerWidth) - 36)), height: el.clientHeight || 80,
     layout: { background: { type: "solid", color: "#ffffff" }, textColor: "#475569", fontSize: 10, attributionLogo: showT },
     grid: { vertLines: { color: "#f1f5f9" }, horzLines: { color: "#f1f5f9" } },
     crosshair: { mode: LWC.CrosshairMode.Normal, vertLine: { visible: false, labelVisible: false }, horzLine: { color: "#64748b", width: 1, style: 2, labelBackgroundColor: "#0f172a" } },
-    rightPriceScale: { borderColor: "#dce3ec", minimumWidth: 68, scaleMargins: { top: 0.14, bottom: 0.08 } },
+    rightPriceScale: { borderColor: "#dce3ec", minimumWidth: (pWin.innerWidth || window.innerWidth) <= 560 ? 52 : 68, scaleMargins: { top: 0.14, bottom: 0.08 } },
     timeScale: { borderColor: "#dce3ec", visible: showT, timeVisible: true, secondsVisible: false, rightOffset: 3, barSpacing: 7, minBarSpacing: 0.5 },
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
@@ -2316,7 +2401,8 @@ function ensurePopLwc(stageEl) {
     bindPopPSWheel(c4, p4, [sCrs, sCrsMa], { top: 0.22, bottom: 0.20 }, null),
   ];
   state.fit = () => {
-    all.forEach((ch, i) => { const el = [p1, p2, p3, p4][i]; ch.applyOptions({ width: Math.max(260, el.clientWidth), height: el.clientHeight }); });
+    const minAxisW = (pWin.innerWidth || window.innerWidth) <= 560 ? 52 : 68;
+    all.forEach((ch, i) => { const el = [p1, p2, p3, p4][i]; ch.applyOptions({ width: Math.max(220, el.clientWidth), height: el.clientHeight, rightPriceScale: { minimumWidth: minAxisW } }); });
     state.syncingR = true;
     const rng = { from: -0.5, to: state.bars.length + 2.5 };
     state.resetPS.forEach(fn => fn());
@@ -2410,9 +2496,11 @@ function showDeckPop(meta, ch, x, y, pinned) {
     '<button type="button" class="xbtn" data-act="close" aria-label="Close">✕</button></span>';
   ftr.innerHTML = footHtml;
   pop.style.display = "block";
+  const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
   const lwcState = ensurePopLwc(stage);
   const savedSz = loadSavedPopSize();
   if (savedSz) applyPopDimensions(savedSz.w, savedSz.h);
+  else if (vw < 780 || vh < 680) applyPopDimensions(Math.min(760, vw - 14), Math.min(620, vh - 14));
   else { pop.style.width = ""; pop.style.height = ""; }
   const sfL = (typeof SMI_FAST_LBL !== "undefined" && SMI_FAST_LBL) ? SMI_FAST_LBL : "21,3,3";
   const ssL = (typeof SMI_SMOOTH_LBL !== "undefined" && SMI_SMOOTH_LBL) ? SMI_SMOOTH_LBL : "55,21,21";
@@ -2439,9 +2527,9 @@ function showDeckPop(meta, ch, x, y, pinned) {
 }
 function centerDeckPop() {
   const vw = pWin.innerWidth || window.innerWidth, vh = pWin.innerHeight || window.innerHeight;
-  const pw = pop.offsetWidth || Math.min(760, vw - 20), ph = pop.offsetHeight || 540;
-  pop.style.left = Math.max(10, Math.round((vw - pw) / 2)) + "px";
-  pop.style.top = Math.max(8, Math.round((vh - ph) / 2)) + "px";
+  const pw = pop.offsetWidth || Math.min(760, vw - 16), ph = pop.offsetHeight || Math.min(540, vh - 16);
+  pop.style.left = Math.max(6, Math.min(vw - pw - 6, Math.round((vw - pw) / 2))) + "px";
+  pop.style.top = Math.max(6, Math.min(vh - ph - 6, Math.round((vh - ph) / 2))) + "px";
 }
 function moveDeckPop(x, y) {
   if (pop.classList.contains("pinned")) return;
@@ -2700,6 +2788,8 @@ body{{margin:0;background:transparent;color:#0f172a;}}
 .lp.r{{background:#fff1f2;border-color:#fda4af;color:#be123c;}}
 .lp.a{{background:#fffbeb;border-color:#fcd34d;color:#b45309;}}
 .mt{{display:flex;justify-content:space-between;font-size:10px;color:#64748b;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;}}
+@media (max-width:960px){{.grid{{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}}}}
+@media (max-width:560px){{.grid{{grid-template-columns:1fr;gap:8px;}}}}
 </style></head><body><div class="grid">{"".join(cols_html)}</div>
 <script>
 const SMI_MODE = {json.dumps(cfg.get('smi_mode', 'Fast (21,3,3)'))};
@@ -2711,6 +2801,17 @@ const SHOW_BB_FILL = {json.dumps(bool(cfg.get('show_bb_fill_hover', False)))};
 const META = pWin.__bbmMeta || {{}};
 const CHARTS = pWin.__bbmCharts || {{}};
 bindHover(".card");
+const fitDeckFrame = () => {{
+  try {{
+    const fe = window.frameElement;
+    if (!fe) return;
+    const h = Math.ceil(document.body.getBoundingClientRect().height) + 10;
+    if (h > 120) fe.style.height = h + "px";
+  }} catch (e) {{}}
+}};
+window.addEventListener("resize", fitDeckFrame);
+setTimeout(fitDeckFrame, 80);
+setTimeout(fitDeckFrame, 300);
 </script></body></html>"""
     return doc, height_px
 
@@ -3458,7 +3559,8 @@ body{{margin:0;background:transparent;color:#0f172a;}}
 .cnode{{cursor:pointer;outline:none;}}
 .cnode:hover circle{{stroke:#0f172a;stroke-width:2.2;fill-opacity:1;}}
 .cnode:hover text{{fill:#0284c7;font-weight:900;}}
-svg{{user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;}}
+svg{{user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:grab;}}
+svg.zoomed{{touch-action:none;}}
 svg.panning{{cursor:grabbing;}}
 </style></head><body><div class="coil-wrap">
 <div class="coil-ctl"><span class="coil-z" id="cz">1.0×</span><button type="button" class="coil-btn" id="creset" title="Reset zoom & pan">↺ Reset</button></div>
@@ -3487,8 +3589,9 @@ bindHover(".cnode");
   }});
   const applyVB = () => {{
     const s = W0 / vw;
-    if (vw >= W0 - 0.5) {{ vx = 0; vy = 0; vw = W0; vh = H0; }}
+    if (vw >= W0 - 0.5) {{ vx = 0; vy = 0; vw = W0; vh = H0; svg.classList.remove("zoomed"); }}
     else {{
+      svg.classList.add("zoomed");
       vx = Math.max(-20, Math.min(W0 - vw + 20, vx));
       vy = Math.max(-20, Math.min(H0 - vh + 20, vy));
     }}
@@ -3533,6 +3636,43 @@ bindHover(".cnode");
     applyVB();
   }});
   window.addEventListener("mouseup", () => {{ if (dragging) {{ dragging = false; svg.classList.remove("panning"); }} }});
+  // Touch support: 1-finger pan (when zoomed in) + 2-finger pinch-zoom on mobile & tablet
+  let tMode = "", tDist0 = 0, tVw0 = W0, tVx0 = 0, tVy0 = 0, tSx = 0, tSy = 0;
+  const tDist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  svg.addEventListener("touchstart", e => {{
+    if (e.touches.length === 2) {{
+      tMode = "pinch";
+      tDist0 = Math.max(10, tDist(e.touches[0], e.touches[1]));
+      tVw0 = vw; tVx0 = vx; tVy0 = vy;
+    }} else if (e.touches.length === 1 && vw < W0 - 0.5 && !(e.target && e.target.closest && e.target.closest(".cnode"))) {{
+      tMode = "pan";
+      tSx = e.touches[0].clientX; tSy = e.touches[0].clientY;
+      tVx0 = vx; tVy0 = vy;
+    }} else {{ tMode = ""; }}
+  }}, {{ passive: true }});
+  svg.addEventListener("touchmove", e => {{
+    if (tMode === "pinch" && e.touches.length === 2) {{
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      const d = Math.max(10, tDist(e.touches[0], e.touches[1]));
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const rx = (mx - rect.left) / rect.width, ry = (my - rect.top) / rect.height;
+      const nvw = Math.max(W0 / 8, Math.min(W0, tVw0 * (tDist0 / d)));
+      const nvh = nvw * (H0 / W0);
+      vx = tVx0 + (tVw0 - nvw) * rx;
+      vy = tVy0 + (tVw0 * (H0 / W0) - nvh) * ry;
+      vw = nvw; vh = nvh;
+      applyVB();
+    }} else if (tMode === "pan" && e.touches.length === 1) {{
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      vx = tVx0 - (e.touches[0].clientX - tSx) * (vw / rect.width);
+      vy = tVy0 - (e.touches[0].clientY - tSy) * (vh / rect.height);
+      applyVB();
+    }}
+  }}, {{ passive: false }});
+  svg.addEventListener("touchend", e => {{ if (e.touches.length < 2 && tMode === "pinch") tMode = ""; if (e.touches.length === 0) tMode = ""; }}, {{ passive: true }});
   const reset = () => {{ vx = 0; vy = 0; vw = W0; vh = H0; applyVB(); }};
   if (rst) rst.onclick = reset;
   svg.addEventListener("dblclick", e => {{ if (!(e.target && e.target.closest && e.target.closest(".cnode"))) reset(); }});
